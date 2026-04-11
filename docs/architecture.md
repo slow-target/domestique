@@ -26,11 +26,11 @@ Domestique is a two-phase system: **prep** (before the ride) and **companion** (
 │                                                                 │
 │  ┌──────────┐    ┌────────────────┐    ┌────────────────────┐  │
 │  │  Rider   │    │   Channel      │    │   Agent            │  │
-│  │  Phone   │───▶│   (Siri        │───▶│   (Bedrock Claude  │  │
-│  │          │◀───│    Shortcut +  │◀───│    + Tools)        │  │
-│  │  GPS ────│───▶│    REST API)   │    │   Tools:           │  │
+│  │  Android │───▶│   (Telegram    │───▶│   (Bedrock Claude  │  │
+│  │  Phone   │◀───│    Bot)        │◀───│    + Tools)        │  │
+│  │  GPS ────│───▶│                │    │   Tools:           │  │
 │  │  Voice ──│───▶│   Voice→Text   │    │   ├─ pace_check    │  │
-│  │  Text ───│───▶│   Text→Voice   │    │   ├─ nearby        │  │
+│  │  Text ───│───▶│   Live Loc     │    │   ├─ nearby        │  │
 │  └──────────┘    └────────────────┘    │   ├─ schedule      │  │
 │                                        │   ├─ weather       │  │
 │                                        │   └─ web_search    │  │
@@ -51,7 +51,7 @@ Accepts either:
 
 Output: Array of `{ lat, lon, elevation }` trackpoints.
 
-**RWGPS API:** Free tier allows route downloads. Requires API key (personal use is fine). Alternative: scrape the GPX download link. We should support both API and direct GPX to avoid vendor lock-in.
+**RWGPS API:** Uses auth_token for route fetching (stored in `.env`). RWGPS API clients support OAuth — future plan is to federate RWGPS OAuth with AWS Cognito so other users can authenticate with their own RWGPS accounts. We also support direct GPX upload to avoid vendor lock-in.
 
 ### 2. Route Simplification (`simplify-route.ts`)
 
@@ -191,36 +191,47 @@ Each tool receives the rider's current GPS position (injected automatically from
 ## Data Flow During a Ride
 
 ```
-1. Rider says "Hey Siri, ask Domestique how am I doing?"
-2. Siri Shortcut:
-   a. Captures speech → text
-   b. Reads current GPS (lat/lon) from device
-   c. POSTs to API Gateway: { text, lat, lon, ride }
-3. Lambda invokes agent:
+1. Rider shares "live location" in Telegram chat with the bot
+   → Telegram streams GPS updates to webhook continuously
+2. Rider sends voice message: "How am I doing?"
+   → Telegram transcribes voice → text server-side
+3. Webhook receives text + latest GPS position
+4. Lambda invokes agent:
    a. Load ride context (route, schedule, services)
    b. Build system prompt with ride metadata
    c. Call Bedrock Claude with user message + tools + GPS
-4. Claude reasons, calls tools (pace_check, nearby, etc.)
-5. Lambda returns text response to Shortcut
-6. Siri reads the response aloud through earbuds
+5. Claude reasons, calls tools (pace_check, nearby, etc.)
+6. Lambda returns text response via Telegram Bot API
+7. Rider reads response on screen (or hears via phone TTS)
 ```
 
-Key advantage: GPS is always fresh (captured at query time by the Shortcut), and the rider hears the answer hands-free.
+Key advantages:
+- GPS is continuous (Telegram live location streams updates without rider action)
+- Voice messages are transcribed server-side by Telegram (no extra STT service)
+- Works on Android natively
+- Rider can also type text messages when stopped
 
 ## Channel Strategy
 
-### Primary: REST API + Siri Shortcut
-The core interface is a simple REST API:
-- `POST /ask` — `{ text, lat, lon, ride }` → `{ response }` 
-- The rider uses an iOS Siri Shortcut: "Hey Siri, ask Domestique"
-- Shortcut captures voice → text, grabs GPS, POSTs to API, reads response aloud
-- Zero new apps to install
+### Primary: Telegram Bot
+Telegram is the best platform for a cycling companion bot:
+- **Live location sharing** — streams GPS to the bot continuously, no action needed per query
+- **Voice message transcription** — speak into mic, Telegram transcribes server-side, bot gets text
+- **Rich bot API** — inline keyboards, media, location pins
+- **Works on Android** (rider's phone)
+- **No approval process** — create a bot via @BotFather in 30 seconds
+
+The bot receives messages via webhook → Lambda.
+
+### REST API (also available)
+A plain REST API is exposed alongside the Telegram webhook:
+- `POST /ask` — `{ text, lat, lon, ride }` → `{ response }`
+- Useful for testing, future channels, or custom integrations
 
 ### Future Channels
-- **WhatsApp** via Cloud API (Meta provides 1,000 free conversations/month) — requires Meta Business account setup
-- **Discord** bot — good API but no native location sharing; needs GPS from Shortcut/webhook
-- **Telegram** — best bot platform for cycling (live location, voice transcription) but requires installing a new app
-- **PWA** — browser-based frontend for non-iOS users
+- **WhatsApp** via Cloud API (Meta provides 1,000 free conversations/month)
+- **Discord** bot — good API but no native location sharing
+- **PWA** — browser-based frontend
 
 The agent logic is channel-agnostic. Adding a new channel means writing a thin adapter that calls the same agent.
 
@@ -229,14 +240,21 @@ The agent logic is channel-agnostic. Adding a new channel means writing a thin a
 ### Architecture
 ```
 ┌──────────────┐     ┌─────────────────┐     ┌──────────────┐
-│  Siri        │     │  API Gateway    │     │  Lambda      │
-│  Shortcut    │────▶│  (HTTPS)        │────▶│  (Node.js)   │
-│  on phone    │◀────│                 │◀────│              │
-└──────────────┘     └─────────────────┘     └──────┬───────┘
-                                                    │
+│  Telegram    │     │  API Gateway    │     │  Lambda      │
+│  (Android)   │────▶│  (HTTPS)        │────▶│  (Node.js)   │
+│              │◀────│  webhook +      │◀────│              │
+└──────────────┘     │  /ask endpoint  │     └──────┬───────┘
+                     └─────────────────┘            │
                                              ┌──────▼───────┐
                                              │  Bedrock     │
                                              │  (Claude)    │
+                                             └──────┬───────┘
+                                                    │
+                                             ┌──────▼───────┐
+                                             │  Cognito     │
+                                             │  (future:    │
+                                             │   RWGPS OAuth│
+                                             │   federation)│
                                              └──────────────┘
 ```
 

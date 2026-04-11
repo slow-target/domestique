@@ -38,9 +38,9 @@
 - [ ] `src/prep/simplify-route.ts` — Ramer-Douglas-Peucker simplification, compute cumulative km and elevation at each point
 - [ ] Integration test: ingest a real route, verify point count reduced, distances correct
 
-**Decision needed:** RWGPS API key — do you have one, or should we start GPX-only?
+RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAuth federated via Cognito.
 
-**Testable:** Feed a GPX file in, get a simplified polyline JSON out.
+**Testable:** Fetch a route from RWGPS or parse a GPX file, get a simplified polyline JSON out.
 
 ---
 
@@ -97,34 +97,35 @@
 
 ---
 
-## Stage 7 — REST API + AWS Deployment
-**Goal:** Deploy the agent as an API you can call from your phone.
+## Stage 7 — Telegram Bot + AWS Deployment
+**Goal:** Talk to Domestique from your Android phone via Telegram.
 
-- [ ] `src/channels/api.ts` — Lambda handler: POST `/ask` with `{ text, lat, lon, ride }`
+- [ ] `src/channels/telegram.ts` — Telegram Bot API: handle text, voice, and location messages
+- [ ] `src/channels/webhook.ts` — Lambda handler for Telegram webhook
+- [ ] `src/channels/api.ts` — Lambda handler: POST `/ask` (REST API, for testing/future channels)
+- [ ] Create Telegram bot via @BotFather, store token in `.env`
 - [ ] AWS CDK or SAM template for Lambda + API Gateway
+- [ ] Register Telegram webhook URL → API Gateway endpoint
 - [ ] Load ride context.json at Lambda init (cold start)
-- [ ] Simple API key auth (prevent random internet access)
+- [ ] Handle voice messages → Telegram server-side transcription → agent
+- [ ] Handle live location sharing → store latest position per chat
+- [ ] Handle text messages → agent with latest GPS position
 - [ ] Deploy to AWS (`slowtarget` profile, `eu-west-2`)
-- [ ] Test via curl: send a question with GPS coords, get a response
 
-**Testable:** `curl -X POST https://<url>/ask -d '{"text":"how am I doing?","lat":51.5,"lon":-2.3}'` returns a sensible answer.
+**Testable:** Message the Telegram bot, get a response. Share live location, send voice message "how am I doing?", get a paced answer.
 
 ---
 
-## Stage 8 — Siri Shortcut (Hands-Free)
-**Goal:** Talk to Domestique while riding, no hands.
+## Stage 8 — RWGPS OAuth + Cognito (Auth)
+**Goal:** Federated auth so future users can link their own RWGPS accounts.
 
-- [ ] Build iOS Siri Shortcut:
-  - Trigger: "Hey Siri, ask Domestique"
-  - Dictate text → capture speech
-  - Get current location (lat/lon)
-  - POST to API Gateway `/ask` endpoint
-  - Read response aloud via Siri TTS
-- [ ] Document the Shortcut setup with screenshots
-- [ ] Test on a real bike ride (walk around the block first)
-- [ ] Optional: iCloud Shortcut sharing link for easy install
+- [ ] Create Cognito User Pool
+- [ ] Register RWGPS as an OAuth identity provider in Cognito
+- [ ] Token exchange: Cognito ID token → access RWGPS API on behalf of user
+- [ ] Update `ingest-rwgps.ts` to use Cognito-brokered tokens (or fall back to env auth_token)
+- [ ] Protect API Gateway endpoints with Cognito authorizer
 
-**Testable:** Say "Hey Siri, ask Domestique how am I doing?" on your phone, hear a paced answer.
+**Testable:** Authenticate via RWGPS OAuth flow, fetch a private route using the brokered token.
 
 ---
 
@@ -140,14 +141,14 @@
 ---
 
 ## Stage 10 — Additional Channels
-**Goal:** Expand beyond Siri Shortcut for riders who prefer messaging apps.
+**Goal:** Expand beyond Telegram for riders who prefer other messaging apps.
 
 - [ ] WhatsApp Cloud API integration (Meta Business account required)
 - [ ] Discord bot integration
 - [ ] Channel-agnostic adapter pattern: each channel maps to `{ text, lat?, lon?, ride }` and calls the same agent
 - [ ] Location fallback: if no GPS in message, use last known position or ask
 
-**Testable:** Send a WhatsApp or Discord message, get the same quality answer as via Siri.
+**Testable:** Send a WhatsApp or Discord message, get the same quality answer as via Telegram.
 
 ---
 
@@ -169,14 +170,13 @@ To have something usable for your club ride, focus on:
 
 1. **Stage 0** — Skeleton ✱
 2. **Stage 1** — Spatial core ✱
-3. **Stage 2** — Route ingestion (GPX at minimum) ✱
+3. **Stage 2** — Route ingestion (RWGPS + GPX) ✱
 4. **Stage 4** — Schedule builder (flat pace) ✱
 5. **Stage 5** — CLI prepare command ✱
 6. **Stage 6** — Agent core (Bedrock) ✱
-7. **Stage 7** — REST API + AWS deploy ✱
-8. **Stage 8** — Siri Shortcut ✱
+7. **Stage 7** — Telegram bot + AWS deploy ✱
 
-That's stages 0-2 + 4-8. Stage 3 (OSM services) can be skipped for a first ride — you can add it right after, and the agent will still answer pace questions without it. Stages 9-11 are post-ride polish.
+That's stages 0-2 + 4-7. Stage 3 (OSM services) can be skipped for a first ride — the agent will still answer pace questions without it. Stages 8-11 are post-ride polish.
 
 ---
 
@@ -187,8 +187,9 @@ That's stages 0-2 + 4-8. Stage 3 (OSM services) can be skipped for a first ride 
 | Hosting | AWS Lambda + API Gateway | `slowtarget` profile, `eu-west-2` |
 | LLM | AWS Bedrock (Claude) | Haiku for cost, Sonnet for quality |
 | Pace model | Flat speed | Elevation adjustment deferred |
-| Primary channel | REST API + Siri Shortcut | No new apps to install |
+| Primary channel | Telegram Bot | Android phone, voice + live location |
 | Future channels | WhatsApp, Discord | After MVP |
+| RWGPS auth | Auth token (env) → Cognito + OAuth (future) | Token available now |
 | Weather | Open-Meteo | Free, no API key needed |
 | Package manager | npm | |
 
@@ -196,8 +197,7 @@ That's stages 0-2 + 4-8. Stage 3 (OSM services) can be skipped for a first ride 
 
 These need answers before or during implementation:
 
-1. **RWGPS API key** — You're getting one. Start GPX-only, add RWGPS when key arrives.
-2. **Your upcoming ride** — RWGPS link or GPX file? Distance, start time, target pace?
-3. **Controls** — Does the club ride have timing controls, or just a target average?
-4. **AWS Bedrock model access** — Need to enable Claude models in `eu-west-2` via the Bedrock console. Have you done this before?
-5. **Siri Shortcut** — Are you on iOS? (Siri Shortcuts are iOS/macOS only.)
+1. **Your upcoming ride** — RWGPS link or GPX file? Distance, start time, target pace?
+2. **Controls** — Does the club ride have timing controls, or just a target average?
+3. **AWS Bedrock model access** — Need to enable Claude models in `eu-west-2` via the Bedrock console. Have you done this before?
+4. **Telegram bot name** — Create via @BotFather. Suggestion: `domestique_bot`
