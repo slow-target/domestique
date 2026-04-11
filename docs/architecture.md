@@ -26,9 +26,9 @@ Domestique is a two-phase system: **prep** (before the ride) and **companion** (
 │                                                                 │
 │  ┌──────────┐    ┌────────────────┐    ┌────────────────────┐  │
 │  │  Rider   │    │   Channel      │    │   Agent            │  │
-│  │  Phone   │───▶│   (Telegram /  │───▶│   (Claude + Tools) │  │
-│  │          │◀───│    API)        │◀───│                    │  │
-│  │  GPS ────│───▶│                │    │   Tools:           │  │
+│  │  Phone   │───▶│   (Siri        │───▶│   (Bedrock Claude  │  │
+│  │          │◀───│    Shortcut +  │◀───│    + Tools)        │  │
+│  │  GPS ────│───▶│    REST API)   │    │   Tools:           │  │
 │  │  Voice ──│───▶│   Voice→Text   │    │   ├─ pace_check    │  │
 │  │  Text ───│───▶│   Text→Voice   │    │   ├─ nearby        │  │
 │  └──────────┘    └────────────────┘    │   ├─ schedule      │  │
@@ -191,28 +191,71 @@ Each tool receives the rider's current GPS position (injected automatically from
 ## Data Flow During a Ride
 
 ```
-1. Rider shares live location in Telegram (or phone sends GPS via webhook)
-2. Location stored as "latest position" in server memory
-3. Rider sends voice message → Telegram transcribes → text arrives at bot
-4. Bot constructs agent call:
-   - System prompt (from ride context)
-   - User message (transcribed text)
-   - Available tools (with latest GPS auto-injected)
-5. Claude reasons, calls tools as needed
-6. Bot sends text response back to Telegram
-7. If voice mode: TTS converts response, sends as voice message
+1. Rider says "Hey Siri, ask Domestique how am I doing?"
+2. Siri Shortcut:
+   a. Captures speech → text
+   b. Reads current GPS (lat/lon) from device
+   c. POSTs to API Gateway: { text, lat, lon, ride }
+3. Lambda invokes agent:
+   a. Load ride context (route, schedule, services)
+   b. Build system prompt with ride metadata
+   c. Call Bedrock Claude with user message + tools + GPS
+4. Claude reasons, calls tools (pace_check, nearby, etc.)
+5. Lambda returns text response to Shortcut
+6. Siri reads the response aloud through earbuds
 ```
 
-## Deployment
+Key advantage: GPS is always fresh (captured at query time by the Shortcut), and the rider hears the answer hands-free.
 
-### Minimal (MVP)
-- Single Node.js process on Fly.io or Railway
-- All ride context loaded in memory at startup
-- Telegram webhook for messages
-- Environment variables for API keys
+## Channel Strategy
 
-### Scaled (later, if needed)
-- Multiple ride sessions (different riders/rides)
-- Persistent session storage (SQLite or Redis)
-- Background location processing pipeline
-- PWA frontend for non-Telegram users
+### Primary: REST API + Siri Shortcut
+The core interface is a simple REST API:
+- `POST /ask` — `{ text, lat, lon, ride }` → `{ response }` 
+- The rider uses an iOS Siri Shortcut: "Hey Siri, ask Domestique"
+- Shortcut captures voice → text, grabs GPS, POSTs to API, reads response aloud
+- Zero new apps to install
+
+### Future Channels
+- **WhatsApp** via Cloud API (Meta provides 1,000 free conversations/month) — requires Meta Business account setup
+- **Discord** bot — good API but no native location sharing; needs GPS from Shortcut/webhook
+- **Telegram** — best bot platform for cycling (live location, voice transcription) but requires installing a new app
+- **PWA** — browser-based frontend for non-iOS users
+
+The agent logic is channel-agnostic. Adding a new channel means writing a thin adapter that calls the same agent.
+
+## Deployment — AWS
+
+### Architecture
+```
+┌──────────────┐     ┌─────────────────┐     ┌──────────────┐
+│  Siri        │     │  API Gateway    │     │  Lambda      │
+│  Shortcut    │────▶│  (HTTPS)        │────▶│  (Node.js)   │
+│  on phone    │◀────│                 │◀────│              │
+└──────────────┘     └─────────────────┘     └──────┬───────┘
+                                                    │
+                                             ┌──────▼───────┐
+                                             │  Bedrock     │
+                                             │  (Claude)    │
+                                             └──────────────┘
+```
+
+### Cost (estimated per ride)
+- **Lambda:** Free tier — 1M requests/month, 400,000 GB-seconds
+- **API Gateway:** Free tier — 1M HTTP API calls/month (first 12 months)
+- **Bedrock:** Pay-per-token (~$0.03 for 50 queries on Haiku, ~$0.30 on Sonnet)
+- **Total:** Effectively free for personal use; a few pennies per ride on Bedrock
+
+### AWS Config
+- **Profile:** `slowtarget`
+- **Region:** `eu-west-2` (London)
+- **Deployment:** Infrastructure as code (CDK or SAM) — reproducible, versionable
+
+### Ride Context Storage
+MVP: Ride context.json bundled into the Lambda deployment package or loaded from S3.
+For a single active ride, the Lambda can load context.json on cold start (~50-200ms).
+
+### Scaled (future)
+- Multiple concurrent rides via S3-backed context loading
+- DynamoDB for session state (last known position, conversation history)
+- WebSocket API for real-time push notifications

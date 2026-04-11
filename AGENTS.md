@@ -37,9 +37,8 @@ domestique/
 │   │   └── corridor.ts          #   "Within X km of route" bounding queries
 │   │
 │   └── channels/                # COMMS — how the rider talks to the bot
-│       ├── telegram.ts          #   Telegram Bot API (voice, text, location)
-│       ├── api.ts               #   REST API (for Siri Shortcut / PWA)
-│       └── webhook.ts           #   Continuous location updates (OwnTracks)
+│       ├── api.ts               #   REST API (primary — Siri Shortcut / PWA)
+│       └── webhook.ts           #   Continuous location updates (future)
 │
 ├── cli/                         # CLI for ride preparation
 │   └── prepare.ts               #   `domestique prepare --rwgps URL --pace 25 --start "..."`
@@ -58,11 +57,11 @@ domestique/
 ## Tech Stack
 
 - **Language:** TypeScript (Node.js)
-- **LLM:** Claude API (Anthropic) via tool-use for agent reasoning
+- **LLM:** AWS Bedrock (Claude Haiku/Sonnet) via `@aws-sdk/client-bedrock-runtime` tool-use
 - **Spatial:** In-memory polyline index, Haversine distance, no external DB needed
-- **Data sources:** RWGPS API, OSM Overpass API, OpenWeather API
-- **Channels:** Telegram Bot API (primary), REST API (Siri Shortcuts)
-- **Hosting:** Fly.io or Railway (persistent process, not serverless)
+- **Data sources:** RWGPS API, OSM Overpass API, Open-Meteo (free, keyless)
+- **Channels:** REST API + iOS Siri Shortcut (primary), WhatsApp/Discord (future)
+- **Hosting:** AWS Lambda + API Gateway (free tier), AWS profile: `slowtarget`
 - **Package manager:** npm
 
 ## Key Concepts
@@ -102,12 +101,22 @@ Each tool the LLM can call should:
 # Prepare a ride
 npx domestique prepare --rwgps https://ridewithgps.com/routes/12345 --pace 25 --start "2026-04-19 08:00"
 
-# Start the bot for a prepared ride
-npx domestique serve --ride club-100k-apr-2026
+# Ask a question (via REST API, used by Siri Shortcut)
+curl -X POST https://<api-gw-url>/ask \
+  -d '{"text": "how am I doing?", "lat": 51.5, "lon": -2.3, "ride": "club-100k"}'
 
 # Run tests
 npm test
 ```
+
+## AWS Resources
+
+- **Lambda:** Handles `/ask` and `/location` endpoints
+- **API Gateway:** HTTPS endpoint for the Lambda
+- **Bedrock:** Claude model access (Haiku for cost, Sonnet for quality)
+- **S3 (optional, future):** Store prepared ride contexts
+- **Profile:** `slowtarget` — all AWS CLI/SDK calls use this profile
+- **Region:** eu-west-2 (London) unless there's a reason to change
 
 ## Related Repos
 
