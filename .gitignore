@@ -6,3 +6,4 @@ rides/*/services.json
 rides/*/schedule.json
 *.tgz
 .DS_Store
+rides/vor200/
