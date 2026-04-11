@@ -1,0 +1,8 @@
+node_modules/
+dist/
+.env
+rides/*/context.json
+rides/*/services.json
+rides/*/schedule.json
+*.tgz
+.DS_Store
