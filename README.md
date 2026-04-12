@@ -16,6 +16,32 @@ npx domestique prepare --gpx route.gpx --pace 25 --start "2026-04-19 08:00" --na
 npx domestique serve --ride club-100k
 ```
 
+## Route Import (RWGPS)
+
+Import a GPX route with controls and cue sheet into RideWithGPS in one step:
+
+```bash
+# Full pipeline: parse route sheet → build enriched GPX → upload to RWGPS → add cue sheet
+python3 scripts/import-route.py
+
+# Dry run: parse + build GPX only, no upload
+python3 scripts/import-route.py --dry-run
+
+# Add cue sheet to an existing RWGPS route
+python3 scripts/import-route.py --route=54613793
+```
+
+Requires `RWGPS_API_KEY` and `RWGPS_AUTH_TOKEN` in `.env` (see `.env` for format).
+
+The script:
+1. Parses the organiser's GPX (track + control waypoints) and text route sheet
+2. Expands route sheet abbreviations (L → Left, SO → Straight on, etc.)
+3. Matches cues to track positions via distance scaling
+4. Builds an enriched GPX with checkpoint waypoints + Garmin proximity alerts
+5. Uploads to RWGPS and adds the cue sheet via API
+
+Input files live in `rides/<event>/` — see `rides/vor200/` for an example.
+
 ## License
 
 MIT
