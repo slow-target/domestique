@@ -532,7 +532,32 @@ def upload_cuesheet_to_rwgps(route_id: str, course_points: list, api_key: str, a
         return None
 
 
+def load_env():
+    """Load env vars from .env file, with os.environ taking precedence."""
+    import os
+    env_vars = {}
+    env_path = Path(__file__).parent.parent / '.env'
+    if env_path.exists():
+        for line in env_path.read_text().splitlines():
+            if '=' in line and not line.startswith('#'):
+                k, v = line.split('=', 1)
+                env_vars[k.strip()] = v.strip()
+    return {
+        'api_key': os.environ.get('RWGPS_API_KEY', '') or env_vars.get('RWGPS_API_KEY', ''),
+        'auth_token': os.environ.get('RWGPS_AUTH_TOKEN', '') or env_vars.get('RWGPS_AUTH_TOKEN', ''),
+    }
+
+
 def main():
+    import sys
+
+    # Parse args
+    dry_run = '--dry-run' in sys.argv
+    cue_only_route_id = None
+    for arg in sys.argv[1:]:
+        if arg.startswith('--route='):
+            cue_only_route_id = arg.split('=', 1)[1]
+
     # Parse GPX
     print("Parsing GPX...")
     track_points, waypoints = parse_gpx(GPX_FILE)
@@ -560,43 +585,44 @@ def main():
     output_gpx = RIDE_DIR / "vor200-enriched.gpx"
     build_enriched_gpx(track_points, course_points, waypoints, output_gpx)
 
-    # Try uploading to RWGPS
-    import os
-    env_vars = {}
-    env_path = Path(__file__).parent.parent / '.env'
-    if env_path.exists():
-        for line in env_path.read_text().splitlines():
-            if '=' in line and not line.startswith('#'):
-                k, v = line.split('=', 1)
-                env_vars[k.strip()] = v.strip()
+    if dry_run:
+        print("\n--dry-run: skipping RWGPS upload")
+        return
 
-    api_key = os.environ.get('RWGPS_API_KEY', '') or env_vars.get('RWGPS_API_KEY', '')
-    auth_token = os.environ.get('RWGPS_AUTH_TOKEN', '') or env_vars.get('RWGPS_AUTH_TOKEN', '')
-
-    if api_key and auth_token:
-        print(f"\nUploading to RWGPS...")
-        upload_to_rwgps(output_gpx, api_key, auth_token)
-
-        # If a route ID is provided, also upload the cue sheet
-        import sys
-        rwgps_route_id = None
-        for arg in sys.argv[1:]:
-            if arg.startswith('--route='):
-                rwgps_route_id = arg.split('=', 1)[1]
-            elif arg.isdigit():
-                rwgps_route_id = arg
-
-        if rwgps_route_id:
-            print(f"\nUploading cue sheet to route {rwgps_route_id}...")
-            upload_cuesheet_to_rwgps(rwgps_route_id, course_points, api_key, auth_token)
-        else:
-            print("\nTo upload the cue sheet, re-run with the RWGPS route ID:")
-            print(f"  python3 {__file__} --route=ROUTE_ID")
-    else:
+    # Load credentials
+    creds = load_env()
+    if not creds['api_key'] or not creds['auth_token']:
         missing = []
-        if not api_key: missing.append('RWGPS_API_KEY')
-        if not auth_token: missing.append('RWGPS_AUTH_TOKEN')
-        print(f"\nMissing {', '.join(missing)} in .env. Upload manually at https://ridewithgps.com/import")
+        if not creds['api_key']: missing.append('RWGPS_API_KEY')
+        if not creds['auth_token']: missing.append('RWGPS_AUTH_TOKEN')
+        print(f"\nMissing {', '.join(missing)} in .env — cannot upload.")
+        print(f"Import manually at https://ridewithgps.com/import")
+        print(f"File: {output_gpx}")
+        return
+
+    # If --route=ID given, just upload cue sheet to existing route
+    if cue_only_route_id:
+        print(f"\nUploading cue sheet to existing route {cue_only_route_id}...")
+        upload_cuesheet_to_rwgps(cue_only_route_id, course_points, **creds)
+        return
+
+    # Step 1: Upload enriched GPX → creates route with track + controls
+    print(f"\nStep 1: Uploading enriched GPX to RWGPS...")
+    result = upload_to_rwgps(output_gpx, **creds)
+    if not result:
+        return
+
+    route_id = result.get('route', {}).get('id')
+    if not route_id:
+        print("Upload succeeded but no route ID in response — cannot add cue sheet.")
+        print(f"Response: {json.dumps(result, indent=2)[:500]}")
+        return
+
+    # Step 2: PUT cue sheet onto the newly created route
+    print(f"\nStep 2: Adding cue sheet to route {route_id}...")
+    upload_cuesheet_to_rwgps(str(route_id), course_points, **creds)
+
+    print(f"\nDone! https://ridewithgps.com/routes/{route_id}")
 
 
 if __name__ == '__main__':
