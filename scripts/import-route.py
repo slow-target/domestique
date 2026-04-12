@@ -437,51 +437,6 @@ def build_enriched_gpx(track_points, course_points, waypoints, output_path: Path
     print(f"Written enriched GPX to {output_path}")
 
 
-def upload_to_rwgps(gpx_path: Path, api_key: str, auth_token: str):
-    """Upload GPX to RWGPS using the import endpoint."""
-    url = 'https://ridewithgps.com/routes.json'
-    gpx_content = gpx_path.read_bytes()
-    boundary = '----DomestiqueUpload'
-    parts = []
-
-    def add_field(name, value):
-        parts.append(f'--{boundary}\r\n'.encode())
-        parts.append(f'Content-Disposition: form-data; name="{name}"\r\n\r\n'.encode())
-        parts.append(f'{value}\r\n'.encode())
-
-    def add_file(name, filename, content, content_type='application/gpx+xml'):
-        parts.append(f'--{boundary}\r\n'.encode())
-        parts.append(f'Content-Disposition: form-data; name="{name}"; filename="{filename}"\r\n'.encode())
-        parts.append(f'Content-Type: {content_type}\r\n\r\n'.encode())
-        parts.append(content)
-        parts.append(b'\r\n')
-
-    add_field('apikey', api_key)
-    add_field('auth_token', auth_token)
-    add_file('file', gpx_path.name, gpx_content)
-    parts.append(f'--{boundary}--\r\n'.encode())
-
-    req = urllib.request.Request(
-        url,
-        data=b''.join(parts),
-        headers={'Content-Type': f'multipart/form-data; boundary={boundary}'},
-        method='POST',
-    )
-
-    try:
-        with urllib.request.urlopen(req) as resp:
-            result = json.loads(resp.read())
-            route_id = result.get('route', {}).get('id')
-            print(f"Route created: https://ridewithgps.com/routes/{route_id}")
-            return result
-    except urllib.error.HTTPError as e:
-        error_body = e.read().decode()
-        print(f"Upload failed ({e.code}): {error_body}")
-        print(f"\nManually import at https://ridewithgps.com/import")
-        print(f"File: {gpx_path}")
-        return None
-
-
 # RWGPS cue type mapping — use exact strings from RWGPS UI dropdown
 RWGPS_CUE_TYPES = {
     'Left': 'Left',
@@ -492,18 +447,100 @@ RWGPS_CUE_TYPES = {
 }
 
 
-def upload_cuesheet_to_rwgps(route_id: str, course_points: list, api_key: str, auth_token: str):
-    """Upload course points (cue sheet) to an existing RWGPS route via API PUT.
+def create_route_on_rwgps(name: str, track_points: list, course_points: list,
+                          cumulative_km: list, api_key: str, auth_token: str):
+    """Create a route on RWGPS via API: POST empty route, then PUT track + cues.
 
-    RWGPS course point schema (empirical, April 2026):
-      _e: 1              - enabled flag
-      d: float           - cumulative distance in metres along route
-      i: int             - index into the route's track_points array
-      n: str             - cue text (name/note)
-      t: str             - type: Generic, Left, Right, Slight Left, Slight Right, Sharp Left, Sharp Right
-      x: float           - longitude
-      y: float           - latitude
+    RWGPS API (empirical, April 2026):
+    - POST /routes.json with route[name] → creates empty route, returns route ID
+    - PUT /routes/{id}.json with route[track_points] + route[course_points]
+      → populates the route with track line and cue sheet in one call
+    - GPX file upload via POST does NOT work for routes (422 error)
     """
+    base_params = f'apikey={api_key}&auth_token={auth_token}'
+
+    # Step 1: Create empty route
+    print(f"  Creating route '{name}'...")
+    boundary = '----DomestiqueUpload'
+    parts = []
+    for field_name, value in {'apikey': api_key, 'auth_token': auth_token, 'route[name]': name}.items():
+        parts.append(f'--{boundary}\r\n'.encode())
+        parts.append(f'Content-Disposition: form-data; name="{field_name}"\r\n\r\n'.encode())
+        parts.append(f'{value}\r\n'.encode())
+    parts.append(f'--{boundary}--\r\n'.encode())
+
+    req = urllib.request.Request(
+        'https://ridewithgps.com/routes.json',
+        data=b''.join(parts),
+        headers={'Content-Type': f'multipart/form-data; boundary={boundary}'},
+        method='POST',
+    )
+    try:
+        with urllib.request.urlopen(req) as resp:
+            result = json.loads(resp.read())
+        route_id = result['route']['id']
+        print(f"  Route created: {route_id}")
+    except (urllib.error.HTTPError, KeyError) as e:
+        if isinstance(e, urllib.error.HTTPError):
+            print(f"  POST failed ({e.code}): {e.read().decode()[:300]}")
+        else:
+            print(f"  Unexpected response: {json.dumps(result)[:300]}")
+        return None
+
+    # Step 2: PUT track_points + course_points in one call
+    print(f"  Uploading {len(track_points)} track points + {len(course_points)} course points...")
+    rwgps_tps = []
+    for i, tp in enumerate(track_points):
+        rwgps_tps.append({
+            'x': tp['lon'],
+            'y': tp['lat'],
+            'e': round(tp.get('ele', 0), 1),
+            'd': round(cumulative_km[i] * 1000, 1),
+        })
+
+    rwgps_cps = []
+    for cp in course_points:
+        rwgps_cps.append({
+            '_e': 1,
+            'd': float(cp['distance_m']),
+            'i': cp['track_index'],
+            'n': cp['note'],
+            't': RWGPS_CUE_TYPES.get(cp['type'], 'Generic'),
+            'x': cp['lon'],
+            'y': cp['lat'],
+        })
+
+    payload = json.dumps({'route': {
+        'track_points': rwgps_tps,
+        'course_points': rwgps_cps,
+    }}).encode()
+
+    url = f'https://ridewithgps.com/routes/{route_id}.json?{base_params}&version=2'
+    req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'}, method='PUT')
+
+    try:
+        with urllib.request.urlopen(req) as resp:
+            data = json.loads(resp.read())
+        r = data.get('route', data)
+        print(f"  Distance: {r.get('distance', 0)/1000:.1f} km")
+        print(f"  Track points: {len(r.get('track_points', []))}")
+        print(f"  Course points: {len(r.get('course_points', []))}")
+        return route_id
+    except urllib.error.HTTPError as e:
+        print(f"  PUT failed ({e.code}): {e.read().decode()[:300]}")
+        # Clean up the empty route
+        try:
+            urllib.request.urlopen(urllib.request.Request(
+                f'https://ridewithgps.com/routes/{route_id}.json?{base_params}',
+                method='DELETE'))
+            print(f"  Cleaned up empty route {route_id}")
+        except Exception:
+            pass
+        return None
+
+
+def upload_cuesheet_to_rwgps(route_id: str, course_points: list, api_key: str, auth_token: str):
+    """Upload course points (cue sheet) to an existing RWGPS route via API PUT."""
     rwgps_cps = []
     for cp in course_points:
         rwgps_cps.append({
@@ -606,21 +643,14 @@ def main():
         upload_cuesheet_to_rwgps(cue_only_route_id, course_points, **creds)
         return
 
-    # Step 1: Upload enriched GPX → creates route with track + controls
-    print(f"\nStep 1: Uploading enriched GPX to RWGPS...")
-    result = upload_to_rwgps(output_gpx, **creds)
-    if not result:
-        return
-
-    route_id = result.get('route', {}).get('id')
+    # Create route on RWGPS: POST empty route → PUT track + course points
+    print(f"\nCreating route on RWGPS...")
+    route_id = create_route_on_rwgps(
+        'Valley of the Rocks 200k', track_points, course_points, cumulative_km, **creds)
     if not route_id:
-        print("Upload succeeded but no route ID in response — cannot add cue sheet.")
-        print(f"Response: {json.dumps(result, indent=2)[:500]}")
+        print(f"\nFallback: import the enriched GPX manually at https://ridewithgps.com/import")
+        print(f"File: {output_gpx}")
         return
-
-    # Step 2: PUT cue sheet onto the newly created route
-    print(f"\nStep 2: Adding cue sheet to route {route_id}...")
-    upload_cuesheet_to_rwgps(str(route_id), course_points, **creds)
 
     print(f"\nDone! https://ridewithgps.com/routes/{route_id}")
 
