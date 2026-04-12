@@ -124,3 +124,7 @@ npm test
 ## Related Repos
 
 - **cycling/lejog2026** — Route planning and data for LEL/LEJOG 2026 audax. Domestique was born from the data work done there and will be a consumer of that data for the LEJOG ride context.
+
+## Skills
+
+- **gpx-rwgps** (`.github/skills/gpx-rwgps/`) — Building enriched GPX files for RideWithGPS upload: waypoint structure, Garmin proximity extensions, route sheet parsing, abbreviation expansion, distance matching, and RWGPS import quirks.

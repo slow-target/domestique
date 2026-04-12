@@ -352,6 +352,7 @@ def build_course_points(cues, track_points, cumulative_km):
             'lat': tp['lat'],
             'lon': tp['lon'],
             'distance_m': int(cumulative_km[idx] * 1000),
+            'track_index': idx,
             'elevation': tp.get('ele', 0),
             'type': cue['cue_type'],
             'note': cue['instruction'],
@@ -361,10 +362,32 @@ def build_course_points(cues, track_points, cumulative_km):
     return course_points
 
 
-def build_enriched_gpx(track_points, course_points, output_path: Path):
-    """Create a GPX file with track and course points as waypoints."""
+CONTROL_NAMES = {
+    'Start': 'Start - Honiton',
+    'control1': 'CONTROL: Dulverton',
+    'control2': 'CONTROL: Valley of Rocks (Mother Meldrums)',
+    'control3': 'CONTROL: Combe Martin (Pack o Cards)',
+    'control4': 'CONTROL: Crediton (Morrisons)',
+    'Finish': 'Finish - Honiton',
+}
+
+
+def build_enriched_gpx(track_points, course_points, waypoints, output_path: Path):
+    """Create a GPX file with track and control/cue waypoints.
+
+    RWGPS import behaviour (discovered empirically 2026-04-12):
+    - <wpt> with <type>checkpoint</type> + <cmt>control</cmt> → checkpoint POI
+      (auto-included in route, shown on map with control icon, type 31)
+    - <wpt> with any other type → regular POI (type 17, info icon, NOT in route)
+    - <rte><rtept> → BROKEN: RWGPS draws lines between rtepts as a SECOND route,
+      doubling the distance. The rtepts do NOT become course points.
+    - <trk><trkseg><trkpt> → track line on map
+    - Course points (cue sheet) CANNOT be set via GPX import. Use the RWGPS API
+      to add them after importing.
+    """
     gpx = ET.Element('gpx', {
         'xmlns': 'http://www.topografix.com/GPX/1/1',
+        'xmlns:gpxx': 'http://www.garmin.com/xmlschemas/GpxExtensions/v3',
         'version': '1.1',
         'creator': 'domestique',
     })
@@ -373,20 +396,26 @@ def build_enriched_gpx(track_points, course_points, output_path: Path):
     name = ET.SubElement(metadata, 'name')
     name.text = 'Valley of the Rocks 200k'
 
-    # Add course points as waypoints with cue info
-    for cp in course_points:
+    # Controls as checkpoint waypoints (RWGPS auto-includes these in route)
+    for w in waypoints:
+        display_name = CONTROL_NAMES.get(w['name'], w['name'])
         wpt = ET.SubElement(gpx, 'wpt', {
-            'lat': f"{cp['lat']:.6f}",
-            'lon': f"{cp['lon']:.6f}",
+            'lat': f"{w['lat']:.6f}",
+            'lon': f"{w['lon']:.6f}",
         })
         n = ET.SubElement(wpt, 'name')
-        n.text = cp['note'][:40]  # RWGPS truncates long names
-        desc = ET.SubElement(wpt, 'desc')
-        desc.text = cp['note']
+        n.text = display_name
+        cmt = ET.SubElement(wpt, 'cmt')
+        cmt.text = 'control'
         sym = ET.SubElement(wpt, 'sym')
-        sym.text = cp['type']
+        sym.text = 'Dot'
         type_el = ET.SubElement(wpt, 'type')
-        type_el.text = cp['type']
+        type_el.text = 'checkpoint'
+        # Garmin proximity alert at 200m
+        extensions = ET.SubElement(wpt, 'extensions')
+        prox = ET.SubElement(extensions, 'gpxx:WaypointExtension')
+        proximity = ET.SubElement(prox, 'gpxx:Proximity')
+        proximity.text = '200'
 
     # Add track
     trk = ET.SubElement(gpx, 'trk')
@@ -408,13 +437,9 @@ def build_enriched_gpx(track_points, course_points, output_path: Path):
     print(f"Written enriched GPX to {output_path}")
 
 
-def upload_to_rwgps(gpx_path: Path, auth_token: str):
-    """
-    Upload GPX to RWGPS using the import endpoint.
-    Uses the legacy routes.json endpoint which accepts GPX file uploads.
-    """
+def upload_to_rwgps(gpx_path: Path, api_key: str, auth_token: str):
+    """Upload GPX to RWGPS using the import endpoint."""
     url = 'https://ridewithgps.com/routes.json'
-
     gpx_content = gpx_path.read_bytes()
     boundary = '----DomestiqueUpload'
     parts = []
@@ -431,18 +456,15 @@ def upload_to_rwgps(gpx_path: Path, auth_token: str):
         parts.append(content)
         parts.append(b'\r\n')
 
+    add_field('apikey', api_key)
     add_field('auth_token', auth_token)
-    add_file('file', 'vor200-enriched.gpx', gpx_content)
+    add_file('file', gpx_path.name, gpx_content)
     parts.append(f'--{boundary}--\r\n'.encode())
-
-    body_bytes = b''.join(parts)
 
     req = urllib.request.Request(
         url,
-        data=body_bytes,
-        headers={
-            'Content-Type': f'multipart/form-data; boundary={boundary}',
-        },
+        data=b''.join(parts),
+        headers={'Content-Type': f'multipart/form-data; boundary={boundary}'},
         method='POST',
     )
 
@@ -455,41 +477,58 @@ def upload_to_rwgps(gpx_path: Path, auth_token: str):
     except urllib.error.HTTPError as e:
         error_body = e.read().decode()
         print(f"Upload failed ({e.code}): {error_body}")
-
-        # If auth fails, try with api_key parameter name instead
-        if e.code == 401:
-            print("\nAuth token may need to be used as api_key.")
-            print("Trying alternative auth...")
-            parts2 = []
-            add_field2 = lambda n, v: (
-                parts2.append(f'--{boundary}\r\n'.encode()),
-                parts2.append(f'Content-Disposition: form-data; name="{n}"\r\n\r\n'.encode()),
-                parts2.append(f'{v}\r\n'.encode()),
-            )
-            parts2_list = []
-            # Build with apikey
-            parts2_list.append(f'--{boundary}\r\n'.encode())
-            parts2_list.append(b'Content-Disposition: form-data; name="apikey"\r\n\r\n')
-            parts2_list.append(f'{auth_token}\r\n'.encode())
-            parts2_list.append(f'--{boundary}\r\n'.encode())
-            parts2_list.append(b'Content-Disposition: form-data; name="file"; filename="vor200-enriched.gpx"\r\nContent-Type: application/gpx+xml\r\n\r\n')
-            parts2_list.append(gpx_content)
-            parts2_list.append(b'\r\n')
-            parts2_list.append(f'--{boundary}--\r\n'.encode())
-
-            body2 = b''.join(parts2_list)
-            req2 = urllib.request.Request(url, data=body2, headers={'Content-Type': f'multipart/form-data; boundary={boundary}'}, method='POST')
-            try:
-                with urllib.request.urlopen(req2) as resp2:
-                    result = json.loads(resp2.read())
-                    route_id = result.get('route', {}).get('id')
-                    print(f"Route created: https://ridewithgps.com/routes/{route_id}")
-                    return result
-            except urllib.error.HTTPError as e2:
-                print(f"Also failed ({e2.code}): {e2.read().decode()}")
-
-        print("\nYou can manually import the enriched GPX at https://ridewithgps.com/import")
+        print(f"\nManually import at https://ridewithgps.com/import")
         print(f"File: {gpx_path}")
+        return None
+
+
+# RWGPS cue type mapping — use exact strings from RWGPS UI dropdown
+RWGPS_CUE_TYPES = {
+    'Left': 'Left',
+    'Right': 'Right',
+    'Straight': 'Straight',
+    'Control': 'Generic',
+    'Generic': 'Generic',
+}
+
+
+def upload_cuesheet_to_rwgps(route_id: str, course_points: list, api_key: str, auth_token: str):
+    """Upload course points (cue sheet) to an existing RWGPS route via API PUT.
+
+    RWGPS course point schema (empirical, April 2026):
+      _e: 1              - enabled flag
+      d: float           - cumulative distance in metres along route
+      i: int             - index into the route's track_points array
+      n: str             - cue text (name/note)
+      t: str             - type: Generic, Left, Right, Slight Left, Slight Right, Sharp Left, Sharp Right
+      x: float           - longitude
+      y: float           - latitude
+    """
+    rwgps_cps = []
+    for cp in course_points:
+        rwgps_cps.append({
+            '_e': 1,
+            'd': float(cp['distance_m']),
+            'i': cp['track_index'],
+            'n': cp['note'],
+            't': RWGPS_CUE_TYPES.get(cp['type'], 'Generic'),
+            'x': cp['lon'],
+            'y': cp['lat'],
+        })
+
+    payload = json.dumps({'route': {'course_points': rwgps_cps}}).encode()
+    url = f'https://ridewithgps.com/routes/{route_id}.json?apikey={api_key}&auth_token={auth_token}'
+    req = urllib.request.Request(url, data=payload, headers={'Content-Type': 'application/json'}, method='PUT')
+
+    try:
+        with urllib.request.urlopen(req) as resp:
+            result = json.loads(resp.read())
+        r = result.get('route', result)
+        cps = r.get('course_points', [])
+        print(f"  Uploaded {len(cps)} course points to https://ridewithgps.com/routes/{route_id}")
+        return cps
+    except urllib.error.HTTPError as e:
+        print(f"  Cue sheet upload failed ({e.code}): {e.read().decode()[:300]}")
         return None
 
 
@@ -519,23 +558,45 @@ def main():
 
     # Build enriched GPX
     output_gpx = RIDE_DIR / "vor200-enriched.gpx"
-    build_enriched_gpx(track_points, course_points, output_gpx)
+    build_enriched_gpx(track_points, course_points, waypoints, output_gpx)
 
     # Try uploading to RWGPS
     import os
-    auth_token = os.environ.get('RWGPS_AUTH_TOKEN', '')
-    if not auth_token:
-        env_path = Path(__file__).parent.parent / '.env'
-        if env_path.exists():
-            for line in env_path.read_text().splitlines():
-                if line.startswith('RWGPS_AUTH_TOKEN=') and not line.endswith('='):
-                    auth_token = line.split('=', 1)[1].strip()
+    env_vars = {}
+    env_path = Path(__file__).parent.parent / '.env'
+    if env_path.exists():
+        for line in env_path.read_text().splitlines():
+            if '=' in line and not line.startswith('#'):
+                k, v = line.split('=', 1)
+                env_vars[k.strip()] = v.strip()
 
-    if auth_token:
+    api_key = os.environ.get('RWGPS_API_KEY', '') or env_vars.get('RWGPS_API_KEY', '')
+    auth_token = os.environ.get('RWGPS_AUTH_TOKEN', '') or env_vars.get('RWGPS_AUTH_TOKEN', '')
+
+    if api_key and auth_token:
         print(f"\nUploading to RWGPS...")
-        upload_to_rwgps(output_gpx, auth_token)
+        upload_to_rwgps(output_gpx, api_key, auth_token)
+
+        # If a route ID is provided, also upload the cue sheet
+        import sys
+        rwgps_route_id = None
+        for arg in sys.argv[1:]:
+            if arg.startswith('--route='):
+                rwgps_route_id = arg.split('=', 1)[1]
+            elif arg.isdigit():
+                rwgps_route_id = arg
+
+        if rwgps_route_id:
+            print(f"\nUploading cue sheet to route {rwgps_route_id}...")
+            upload_cuesheet_to_rwgps(rwgps_route_id, course_points, api_key, auth_token)
+        else:
+            print("\nTo upload the cue sheet, re-run with the RWGPS route ID:")
+            print(f"  python3 {__file__} --route=ROUTE_ID")
     else:
-        print("\nNo RWGPS_AUTH_TOKEN found. Upload the GPX manually at https://ridewithgps.com/import")
+        missing = []
+        if not api_key: missing.append('RWGPS_API_KEY')
+        if not auth_token: missing.append('RWGPS_AUTH_TOKEN')
+        print(f"\nMissing {', '.join(missing)} in .env. Upload manually at https://ridewithgps.com/import")
 
 
 if __name__ == '__main__':
