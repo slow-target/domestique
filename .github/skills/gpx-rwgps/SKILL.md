@@ -180,18 +180,20 @@ Triggers a notification on Garmin devices when approaching a waypoint:
 
 ## RWGPS Upload
 
-### Manual Import (Recommended)
+### API Route Creation (Recommended)
 
-Upload the enriched GPX at: `https://ridewithgps.com/import`
+Create a route entirely via API in two calls — no file upload or manual import needed:
 
-This reliably handles:
-- Track as the route line
-- `<wpt type="checkpoint">` as checkpoint POIs (auto-included in route)
-- Other `<wpt>` as regular POIs (info markers on map)
+1. **POST `/routes.json`** with `route[name]` → creates empty route, returns route ID
+2. **PUT `/routes/{id}.json`** with `route[track_points]` + `route[course_points]` → populates track + cue sheet in one call
 
-**Not supported via import**: Course points / cue sheet. Use the API PUT endpoint to add these after import (see RWGPS Course Point API section).
+This is the only reliable programmatic approach. GPX file upload via `POST /routes.json` returns 422.
 
-### API (v1) — Limitations
+### Manual Import (Fallback)
+
+Upload a GPX at `https://ridewithgps.com/import` — works for track + checkpoint waypoints. RWGPS auto-generates a QSheet from the track geometry. However, course points from the GPX are not imported.
+
+### API (v1) — Endpoint Reference
 
 RWGPS API v1 requires `apikey` + `auth_token` for authentication.
 
@@ -200,12 +202,26 @@ RWGPS API v1 requires `apikey` + `auth_token` for authentication.
 | Read route | `GET /routes/{id}.json` | Works |
 | List routes | `GET /users/{id}/routes.json` | Works |
 | Delete route | `DELETE /routes/{id}.json` | Works |
-| Upload GPX as trip | `POST /trips.json` (multipart) | Works (creates trip, not route) |
-| Create route | `POST /routes.json` | Requires `route` param, not just file |
-| Add course points | `PUT /routes/{id}.json` with `route[course_points]` | **Works** — requires full internal schema (see below) |
+| Create empty route | `POST /routes.json` with `route[name]` | **Works** — returns route ID |
+| Populate route | `PUT /routes/{id}.json` with `route[track_points]` + `route[course_points]` | **Works** — sets track + cues in one call |
+| Upload GPX as file | `POST /routes.json` with `file` (multipart) | **422 error** — "route param missing" |
+| Upload GPX as trip | `POST /trips.json` (multipart) | Works (creates trip, not route; async `task_id`) |
 | Course points sub-resource | `POST /routes/{id}/course_points.json` | **404 — does not exist** |
 
-### RWGPS Course Point API (Working)
+### RWGPS Track Point Schema
+
+Each track point in the `route[track_points]` array:
+
+| Field | Type | Description |
+|---|---|---|
+| `x` | float | Longitude |
+| `y` | float | Latitude |
+| `e` | float | Elevation in metres |
+| `d` | float | Cumulative distance from start in metres |
+
+RWGPS recalculates elevation from its own DEM asynchronously after the PUT.
+
+### RWGPS Course Point API
 
 Course points (cue sheet) can be added via `PUT /routes/{id}.json` **but only with the full internal schema**. Minimal field sets are silently ignored.
 
@@ -271,12 +287,17 @@ resp = requests.put(url, params=params, json={
 resp.raise_for_status()
 ```
 
-#### Two-Step Workflow
+#### Full API Workflow (Recommended)
 
-1. **Import GPX manually** at https://ridewithgps.com/import — this creates the route with track + checkpoint controls
-2. **PUT course points via API** — this adds the cue sheet
+1. **POST `/routes.json`** with `route[name]` → creates empty route, returns ID
+2. **PUT `/routes/{id}.json`** with `route[track_points]` + `route[course_points]` → populates everything
 
-This is the only reliable way to get both controls and cue sheet on a route.
+This creates a complete route with track line and cue sheet in two API calls, no manual import needed.
+
+#### Fallback: Manual Import + API
+
+1. **Import GPX manually** at https://ridewithgps.com/import — creates route with track (+ auto-generated QSheet)
+2. **PUT course points via API** — replaces the auto-generated cue sheet with the parsed route sheet
 
 ### RWGPS POI Types (Internal)
 
