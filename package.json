@@ -1,0 +1,34 @@
+{
+  "name": "domestique",
+  "version": "0.1.0",
+  "description": "AI-powered real-time riding companion for long-distance cycling",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx watch src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint .",
+    "prepare:ride": "tsx cli/prepare.ts"
+  },
+  "keywords": [
+    "cycling",
+    "audax",
+    "ai",
+    "companion"
+  ],
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^25.6.0",
+    "eslint": "^10.2.0",
+    "tsx": "^4.21.0",
+    "typescript": "^6.0.2",
+    "typescript-eslint": "^8.58.2",
+    "vitest": "^4.1.4"
+  }
+}
