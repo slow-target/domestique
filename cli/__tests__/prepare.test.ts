@@ -10,7 +10,7 @@ const VOR200_GPX = resolve(RIDES_DIR, 'vor200', 'rwgps-export.gpx');
 
 function run(args: string[]): { stdout: string; exitCode: number } {
   try {
-    const stdout = execFileSync('npx', ['tsx', CLI, ...args], {
+    const stdout = execFileSync('node', ['--import', 'tsx', CLI, ...args], {
       encoding: 'utf-8',
       cwd: resolve(import.meta.dirname, '..', '..'),
       timeout: 30_000,

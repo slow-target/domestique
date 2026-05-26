@@ -29,6 +29,9 @@ python3 scripts/import-route.py --dry-run
 
 # Add cue sheet to an existing RWGPS route
 python3 scripts/import-route.py --route=54613793
+
+# Clone geometry from a different reference RWGPS route before uploading cues
+python3 scripts/import-route.py --ref-route=54613793
 ```
 
 Requires `RWGPS_API_KEY` and `RWGPS_AUTH_TOKEN` in `.env` (see `.env` for format).
@@ -38,7 +41,7 @@ The script:
 2. Expands route sheet abbreviations (L → Left, SO → Straight on, etc.)
 3. Matches cues to track positions via distance scaling
 4. Builds an enriched GPX with checkpoint waypoints + Garmin proximity alerts
-5. Uploads to RWGPS and adds the cue sheet via API
+5. Clones track geometry from a reference RWGPS route, then uploads the cue sheet via API
 
 Input files live in `rides/<event>/` — see `rides/vor200/` for an example.
 

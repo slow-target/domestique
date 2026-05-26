@@ -14,6 +14,7 @@ import urllib.parse
 RIDE_DIR = Path(__file__).parent.parent / "rides" / "vor200"
 GPX_FILE = RIDE_DIR / "vor200.gpx"
 ROUTESHEET = RIDE_DIR / "routesheet.txt"
+DEFAULT_REF_ROUTE_ID = "54613793"
 
 # --- Abbreviation expansion ---
 
@@ -447,15 +448,27 @@ RWGPS_CUE_TYPES = {
 }
 
 
-def create_route_on_rwgps(name: str, track_points: list, course_points: list,
-                          cumulative_km: list, api_key: str, auth_token: str):
-    """Create a route on RWGPS via API: POST empty route, then PUT track + cues.
+def fetch_rwgps_route(route_id: str, api_key: str, auth_token: str):
+    """GET an existing RWGPS route's full data (track_points, POIs, etc.)."""
+    url = f'https://ridewithgps.com/routes/{route_id}.json?apikey={api_key}&auth_token={auth_token}&version=2'
+    req = urllib.request.Request(url)
+    with urllib.request.urlopen(req) as resp:
+        data = json.loads(resp.read())
+    return data.get('route', data)
 
-    RWGPS API (empirical, April 2026):
-    - POST /routes.json with route[name] → creates empty route, returns route ID
-    - PUT /routes/{id}.json with route[track_points] + route[course_points]
-      → populates the route with track line and cue sheet in one call
-    - GPX file upload via POST does NOT work for routes (422 error)
+
+def create_route_on_rwgps(name: str, ref_route: dict, course_points: list,
+                          api_key: str, auth_token: str):
+    """Create a route on RWGPS by cloning track data from a reference route.
+
+    Approach (empirical, April 2026):
+    1. POST /routes.json with route[name] → creates empty route
+    2. PUT /routes/{id}.json with track_points from reference route
+       (including elevation, S/R fields, and poi_id references)
+       plus our parsed course_points
+
+    The track_points from the reference carry poi_id references that RWGPS
+    deep-copies — so POIs (controls) are automatically recreated on the new route.
     """
     base_params = f'apikey={api_key}&auth_token={auth_token}'
 
@@ -487,16 +500,9 @@ def create_route_on_rwgps(name: str, track_points: list, course_points: list,
             print(f"  Unexpected response: {json.dumps(result)[:300]}")
         return None
 
-    # Step 2: PUT track_points + course_points in one call
-    print(f"  Uploading {len(track_points)} track points + {len(course_points)} course points...")
-    rwgps_tps = []
-    for i, tp in enumerate(track_points):
-        rwgps_tps.append({
-            'x': tp['lon'],
-            'y': tp['lat'],
-            'e': round(tp.get('ele', 0), 1),
-            'd': round(cumulative_km[i] * 1000, 1),
-        })
+    # Step 2: PUT track_points (from reference, with elevation + POI links) + course_points
+    ref_tps = ref_route['track_points']
+    print(f"  Uploading {len(ref_tps)} track points + {len(course_points)} course points...")
 
     rwgps_cps = []
     for cp in course_points:
@@ -511,7 +517,7 @@ def create_route_on_rwgps(name: str, track_points: list, course_points: list,
         })
 
     payload = json.dumps({'route': {
-        'track_points': rwgps_tps,
+        'track_points': ref_tps,
         'course_points': rwgps_cps,
     }}).encode()
 
@@ -523,8 +529,10 @@ def create_route_on_rwgps(name: str, track_points: list, course_points: list,
             data = json.loads(resp.read())
         r = data.get('route', data)
         print(f"  Distance: {r.get('distance', 0)/1000:.1f} km")
+        print(f"  Elevation gain: {r.get('elevation_gain', 0):.0f}m")
         print(f"  Track points: {len(r.get('track_points', []))}")
         print(f"  Course points: {len(r.get('course_points', []))}")
+        print(f"  POIs: {len(r.get('points_of_interest', []))}")
         return route_id
     except urllib.error.HTTPError as e:
         print(f"  PUT failed ({e.code}): {e.read().decode()[:300]}")
@@ -591,9 +599,12 @@ def main():
     # Parse args
     dry_run = '--dry-run' in sys.argv
     cue_only_route_id = None
+    ref_route_id = DEFAULT_REF_ROUTE_ID
     for arg in sys.argv[1:]:
         if arg.startswith('--route='):
             cue_only_route_id = arg.split('=', 1)[1]
+        elif arg.startswith('--ref-route='):
+            ref_route_id = arg.split('=', 1)[1]
 
     # Parse GPX
     print("Parsing GPX...")
@@ -643,10 +654,12 @@ def main():
         upload_cuesheet_to_rwgps(cue_only_route_id, course_points, **creds)
         return
 
-    # Create route on RWGPS: POST empty route → PUT track + course points
+    # Create route on RWGPS by cloning track geometry from a known-good reference route
     print(f"\nCreating route on RWGPS...")
+    print(f"  Fetching reference route {ref_route_id}...")
+    ref_route = fetch_rwgps_route(ref_route_id, **creds)
     route_id = create_route_on_rwgps(
-        'Valley of the Rocks 200k', track_points, course_points, cumulative_km, **creds)
+        'Valley of the Rocks 200k', ref_route, course_points, **creds)
     if not route_id:
         print(f"\nFallback: import the enriched GPX manually at https://ridewithgps.com/import")
         print(f"File: {output_gpx}")
