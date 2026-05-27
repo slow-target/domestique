@@ -315,7 +315,7 @@
             <h2>Key constraints</h2>
             <ul class="decision-list">
               <li><strong>Hosting:</strong> AWS Lambda plus API Gateway in <code>eu-west-2</code>.</li>
-              <li><strong>LLM:</strong> Claude on AWS Bedrock.</li>
+              <li><strong>LLM:</strong> OpenAI first for delivery, Bedrock as a fallback path once Anthropic authorization is cleared.</li>
               <li><strong>Primary rider channel:</strong> Telegram with text, voice, and live location.</li>
               <li><strong>Package manager:</strong> <code>npm</code>.</li>
             </ul>
@@ -428,13 +428,15 @@
               <h3>Stage 6<br />Agent Core</h3>
               <span class="badge active">Next</span>
             </div>
-            <p class="goal">Goal: the brain on Bedrock that can answer questions against ride context.</p>
+            <p class="goal">Goal: a provider-agnostic brain that can answer questions against ride context, with OpenAI as the active provider now.</p>
             <ul>
-              <li><strong>Bedrock agent runtime:</strong> <code>src/agent/agent.ts</code>.</li>
+              <li><strong>Provider abstraction:</strong> define a shared agent interface and provider selection via environment config.</li>
+              <li><strong>OpenAI runtime:</strong> implement the active runtime path in <code>src/agent/agent.ts</code>.</li>
+              <li><strong>Bedrock fallback:</strong> keep a Bedrock adapter path that can be re-enabled after Anthropic FTU authorization is resolved.</li>
               <li><strong>Prompt assembly:</strong> <code>src/agent/system-prompt.ts</code>.</li>
               <li><strong>First tools:</strong> pace check, nearby lookup, and schedule lookup.</li>
-              <li><strong>Integration test:</strong> GPS position plus rider question returns a sensible pacing answer.</li>
-              <li><strong>AWS baseline:</strong> profile <code>slowtarget</code>, region <code>eu-west-2</code>.</li>
+              <li><strong>Integration test:</strong> GPS position plus rider question returns a sensible pacing answer across provider implementations.</li>
+              <li><strong>Ops baseline:</strong> OpenAI API key for delivery, AWS profile <code>slowtarget</code> in <code>eu-west-2</code> retained for fallback verification.</li>
             </ul>
             <div class="testable"><strong>Testable:</strong> ask “how am I doing?” with lat/lon and get a useful response.</div>
           </article>
@@ -519,7 +521,7 @@
             <h2>Resolved decisions</h2>
             <ul class="decision-list">
               <li><strong>Hosting:</strong> AWS Lambda plus API Gateway.</li>
-              <li><strong>Model:</strong> Claude on Bedrock, with Haiku for cost and Sonnet for quality.</li>
+              <li><strong>Model provider strategy:</strong> OpenAI now to unblock delivery; Bedrock Claude path stays in-code as a fallback when account authorization is complete.</li>
               <li><strong>Pace model:</strong> flat speed first, elevation adjustment later.</li>
               <li><strong>Primary rider channel:</strong> Telegram bot.</li>
               <li><strong>Future channels:</strong> WhatsApp and Discord.</li>
@@ -532,14 +534,13 @@
             <ul class="question-list">
               <li><strong>Upcoming ride input:</strong> RWGPS link or GPX file, plus distance, start time, and target pace.</li>
               <li><strong>Controls:</strong> are there control cutoffs or only a target average speed?</li>
-              <li><strong>Bedrock access:</strong> Claude models enabled in <code>eu-west-2</code> yet?</li>
+              <li><strong>Provider switch criteria:</strong> what acceptance checks must pass before Bedrock is promoted back to default?</li>
+              <li><strong>Bedrock unblock status:</strong> when will AWS support clear Anthropic FTU authorization for this account or org?</li>
               <li><strong>Bot identity:</strong> create the Telegram bot and settle on its public name.</li>
             </ul>
           </article>
         </div>
-        <p class="footer">
-          Source plan: <code>docs/implementation-plan.md</code>. This HTML version is intended for quick scanning and embedded-browser review.
-        </p>
+        <p class="footer">This HTML document is the active implementation plan for roadmap tracking and updates.</p>
       </section>
     </main>
   </body>
