@@ -1,6 +1,7 @@
 import type { RideContext } from '../prep/types.js';
 import type { Coord } from '../spatial/types.js';
 import { askAgent } from './agent.js';
+import { loadRideContext } from './context-store.js';
 import { buildSystemPrompt } from './system-prompt.js';
 import { nearby } from './tools/nearby.js';
 import { paceCheck } from './tools/pace.js';
@@ -15,6 +16,15 @@ export interface RideQuestion {
   env?: NodeJS.ProcessEnv;
 }
 
+export interface RideLookupQuestion {
+  text: string;
+  rideName: string;
+  position: Coord;
+  nowIso?: string;
+  ridesDir?: string;
+  env?: NodeJS.ProcessEnv;
+}
+
 export async function answerRideQuestion(question: RideQuestion): Promise<AgentResponse> {
   const toolContext = buildToolContext(question);
   const prompt = `${buildSystemPrompt(question.context)}\n\nTool context:\n${JSON.stringify(toolContext, null, 2)}`;
@@ -22,6 +32,22 @@ export async function answerRideQuestion(question: RideQuestion): Promise<AgentR
   return askAgent(question.text, {
     env: question.env,
     systemPrompt: prompt,
+  });
+}
+
+export async function answerRideQuestionForRide(
+  question: RideLookupQuestion,
+): Promise<AgentResponse> {
+  const context = await loadRideContext(question.rideName, {
+    ridesDir: question.ridesDir,
+  });
+
+  return answerRideQuestion({
+    text: question.text,
+    context,
+    position: question.position,
+    nowIso: question.nowIso,
+    env: question.env,
   });
 }
 
@@ -35,6 +61,22 @@ export async function answerRideQuestionWithClient(
   return client.chat({
     userText: question.text,
     systemPrompt: prompt,
+  });
+}
+
+export async function answerRideQuestionForRideWithClient(
+  client: LlmClient,
+  question: Omit<RideLookupQuestion, 'env'>,
+): Promise<AgentResponse> {
+  const context = await loadRideContext(question.rideName, {
+    ridesDir: question.ridesDir,
+  });
+
+  return answerRideQuestionWithClient(client, {
+    text: question.text,
+    context,
+    position: question.position,
+    nowIso: question.nowIso,
   });
 }
 
