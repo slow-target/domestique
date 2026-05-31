@@ -6,7 +6,7 @@ import { buildSystemPrompt } from './system-prompt.js';
 import { nearby } from './tools/nearby.js';
 import { paceCheck } from './tools/pace.js';
 import { upcomingControls } from './tools/schedule.js';
-import type { AgentResponse, LlmClient } from './types.js';
+import type { AgentResponse, AgentToolDefinition, LlmClient } from './types.js';
 
 export interface RideQuestion {
   text: string;
@@ -35,6 +35,16 @@ export async function answerRideQuestion(question: RideQuestion): Promise<AgentR
   });
 }
 
+export async function answerRideQuestionWithLiveTools(
+  question: RideQuestion,
+): Promise<AgentResponse> {
+  return askAgent(question.text, {
+    env: question.env,
+    systemPrompt: `${buildSystemPrompt(question.context)}\n\nUse tools when needed before answering.`,
+    tools: buildLiveTools(question.context, question.position, question.nowIso),
+  });
+}
+
 export async function answerRideQuestionForRide(
   question: RideLookupQuestion,
 ): Promise<AgentResponse> {
@@ -43,6 +53,22 @@ export async function answerRideQuestionForRide(
   });
 
   return answerRideQuestion({
+    text: question.text,
+    context,
+    position: question.position,
+    nowIso: question.nowIso,
+    env: question.env,
+  });
+}
+
+export async function answerRideQuestionForRideWithLiveTools(
+  question: RideLookupQuestion,
+): Promise<AgentResponse> {
+  const context = await loadRideContext(question.rideName, {
+    ridesDir: question.ridesDir,
+  });
+
+  return answerRideQuestionWithLiveTools({
     text: question.text,
     context,
     position: question.position,
@@ -64,6 +90,17 @@ export async function answerRideQuestionWithClient(
   });
 }
 
+export async function answerRideQuestionWithClientLiveTools(
+  client: LlmClient,
+  question: Omit<RideQuestion, 'env'>,
+): Promise<AgentResponse> {
+  return client.chat({
+    userText: question.text,
+    systemPrompt: `${buildSystemPrompt(question.context)}\n\nUse tools when needed before answering.`,
+    tools: buildLiveTools(question.context, question.position, question.nowIso),
+  });
+}
+
 export async function answerRideQuestionForRideWithClient(
   client: LlmClient,
   question: Omit<RideLookupQuestion, 'env'>,
@@ -78,6 +115,99 @@ export async function answerRideQuestionForRideWithClient(
     position: question.position,
     nowIso: question.nowIso,
   });
+}
+
+export async function answerRideQuestionForRideWithClientLiveTools(
+  client: LlmClient,
+  question: Omit<RideLookupQuestion, 'env'>,
+): Promise<AgentResponse> {
+  const context = await loadRideContext(question.rideName, {
+    ridesDir: question.ridesDir,
+  });
+
+  return answerRideQuestionWithClientLiveTools(client, {
+    text: question.text,
+    context,
+    position: question.position,
+    nowIso: question.nowIso,
+  });
+}
+
+function buildLiveTools(
+  context: RideContext,
+  position: Coord,
+  nowIso?: string,
+): AgentToolDefinition[] {
+  return [
+    {
+      name: 'pace_check',
+      description: 'Snap rider position to route and compute time in hand against schedule.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          nowIso: { type: 'string' },
+        },
+      },
+      handler: async (input) => {
+        const inputObj = asObject(input);
+        const overrideNow = typeof inputObj.nowIso === 'string' ? inputObj.nowIso : undefined;
+        return paceCheck(context, position, overrideNow ?? nowIso);
+      },
+    },
+    {
+      name: 'nearby',
+      description: 'Find nearby services around current rider position.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          categories: {
+            type: 'array',
+            items: { type: 'string' },
+          },
+          aheadOnly: { type: 'boolean' },
+          limit: { type: 'number' },
+        },
+      },
+      handler: async (input) => {
+        const inputObj = asObject(input);
+        const categories = Array.isArray(inputObj.categories)
+          ? inputObj.categories.filter((value): value is string => typeof value === 'string')
+          : undefined;
+        const aheadOnly = typeof inputObj.aheadOnly === 'boolean' ? inputObj.aheadOnly : true;
+        const limit = typeof inputObj.limit === 'number' ? inputObj.limit : 5;
+
+        return nearby(context, {
+          position,
+          categories,
+          aheadOnly,
+          limit,
+        });
+      },
+    },
+    {
+      name: 'schedule_lookup',
+      description: 'Return upcoming controls with expected arrival and margin.',
+      inputSchema: {
+        type: 'object',
+        properties: {
+          limit: { type: 'number' },
+        },
+      },
+      handler: async (input) => {
+        const inputObj = asObject(input);
+        const limit = typeof inputObj.limit === 'number' ? inputObj.limit : 3;
+        return upcomingControls(context, position, limit);
+      },
+    },
+  ];
+}
+
+function asObject(value: unknown): Record<string, unknown> {
+  if (!value || typeof value !== 'object') {
+    return {};
+  }
+
+  return value as Record<string, unknown>;
 }
 
 function buildToolContext(question: Omit<RideQuestion, 'env'> | RideQuestion): Record<string, unknown> {

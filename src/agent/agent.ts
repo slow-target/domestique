@@ -1,11 +1,12 @@
 import { loadAgentConfig } from './config.js';
 import { BedrockClient } from './providers/bedrock.js';
 import { OpenAiClient } from './providers/openai.js';
-import type { AgentResponse, LlmClient } from './types.js';
+import type { AgentResponse, AgentToolDefinition, LlmClient } from './types.js';
 
 export interface AskAgentOptions {
   env?: NodeJS.ProcessEnv;
   systemPrompt?: string;
+  tools?: AgentToolDefinition[];
 }
 
 export function createAgentFromEnv(env: NodeJS.ProcessEnv = process.env): LlmClient {
@@ -28,5 +29,6 @@ export async function askAgent(userText: string, options: AskAgentOptions = {}):
   return agent.chat({
     userText,
     systemPrompt: options.systemPrompt,
+    tools: options.tools,
   });
 }
