@@ -1,8 +1,17 @@
 export type LlmProvider = 'openai' | 'bedrock';
 
+export interface AgentToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  handler: (input: unknown) => Promise<unknown>;
+}
+
 export interface AgentRequest {
   userText: string;
   systemPrompt?: string;
+  tools?: AgentToolDefinition[];
+  maxToolRounds?: number;
 }
 
 export interface AgentResponse {
