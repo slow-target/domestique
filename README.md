@@ -16,6 +16,24 @@ npx domestique prepare --gpx route.gpx --pace 25 --start "2026-04-19 08:00" --na
 npx domestique serve --ride club-100k
 ```
 
+## Environment Setup
+
+Copy `.env.example` to `.env` and set the active LLM provider values.
+
+```bash
+cp .env.example .env
+```
+
+For the current Stage 6 path, set:
+
+```dotenv
+LLM_PROVIDER=openai
+OPENAI_API_KEY=<your-openai-api-key>
+OPENAI_MODEL=gpt-4.1-mini
+```
+
+`BEDROCK_MODEL_ID` can stay set in `.env` as a fallback for the future Bedrock path.
+
 ## Route Import (RWGPS)
 
 Import a GPX route with controls and cue sheet into RideWithGPS in one step:

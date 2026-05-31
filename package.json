@@ -32,6 +32,7 @@
     "vitest": "^4.1.4"
   },
   "dependencies": {
-    "fast-xml-parser": "^5.6.0"
+    "fast-xml-parser": "^5.6.0",
+    "openai": "^6.39.0"
   }
 }
