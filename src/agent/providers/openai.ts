@@ -83,6 +83,10 @@ export class OpenAiClient implements LlmClient {
       round += 1;
     }
 
+    if (extractToolCalls(response).length > 0) {
+      throw new Error(`OpenAI tool loop exceeded max rounds (${maxRounds})`);
+    }
+
     const text = extractOutputText(response).trim();
     if (!text) {
       throw new Error('OpenAI response did not include output text');

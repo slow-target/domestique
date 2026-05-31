@@ -97,4 +97,54 @@ describe('OpenAiClient', () => {
       previous_response_id: 'resp_1',
     });
   });
+
+  it('fails with a clear error when tool loop exceeds max rounds', async () => {
+    const api = new FakeResponsesApi([
+      {
+        id: 'resp_1',
+        output_text: '',
+        output: [
+          {
+            type: 'function_call',
+            call_id: 'call_1',
+            name: 'pace_check',
+            arguments: '{}',
+          },
+        ],
+      },
+      {
+        id: 'resp_2',
+        output_text: '',
+        output: [
+          {
+            type: 'function_call',
+            call_id: 'call_2',
+            name: 'pace_check',
+            arguments: '{}',
+          },
+        ],
+      },
+    ]);
+
+    const client = new OpenAiClient({
+      apiKey: 'test-key',
+      model: 'gpt-4.1-mini',
+      client: { responses: api },
+    });
+
+    await expect(
+      client.chat({
+        userText: 'how am i doing?',
+        maxToolRounds: 1,
+        tools: [
+          {
+            name: 'pace_check',
+            description: 'Compute pace',
+            inputSchema: { type: 'object' },
+            handler: async () => ({ ok: true }),
+          },
+        ],
+      }),
+    ).rejects.toThrow('OpenAI tool loop exceeded max rounds (1)');
+  });
 });
