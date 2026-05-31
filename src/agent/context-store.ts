@@ -1,0 +1,56 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import type { RideContext } from '../prep/types.js';
+
+export interface LoadRideContextOptions {
+  ridesDir?: string;
+}
+
+export async function loadRideContext(
+  rideName: string,
+  options: LoadRideContextOptions = {},
+): Promise<RideContext> {
+  const ridesDir = options.ridesDir ?? 'rides';
+  const filePath = resolve(ridesDir, rideName, 'context.json');
+
+  let raw: string;
+  try {
+    raw = await readFile(filePath, 'utf8');
+  } catch (error) {
+    throw new Error(`Unable to read ride context at ${filePath}`, {
+      cause: error,
+    });
+  }
+
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw) as unknown;
+  } catch (error) {
+    throw new Error(`Invalid JSON in ride context at ${filePath}`, {
+      cause: error,
+    });
+  }
+
+  assertRideContext(parsed, filePath);
+  return parsed;
+}
+
+function assertRideContext(value: unknown, filePath: string): asserts value is RideContext {
+  if (!value || typeof value !== 'object') {
+    throw new TypeError(`Ride context at ${filePath} must be an object`);
+  }
+
+  const candidate = value as Partial<RideContext>;
+
+  if (!candidate.meta || !candidate.route || !candidate.schedule || !candidate.services) {
+    throw new TypeError(`Ride context at ${filePath} is missing required top-level fields`);
+  }
+
+  if (!Array.isArray(candidate.route.points)) {
+    throw new TypeError(`Ride context at ${filePath} is missing route points array`);
+  }
+
+  if (!Array.isArray(candidate.schedule)) {
+    throw new TypeError(`Ride context at ${filePath} is missing schedule array`);
+  }
+}
