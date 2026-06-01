@@ -305,8 +305,9 @@
           <article class="card">
             <h2>Current priority for the next ride</h2>
             <ul class="priority-list">
-              <li><strong>Done enough to move on:</strong> stages 0, 1, 2, 4, and 5 are largely in place in the current codebase.</li>
-              <li><strong>Next delivery target:</strong> stage 6, the agent core, so a prepared ride context becomes usable at runtime.</li>
+              <li><strong>Done enough to move on:</strong> stages 0, 1, 2, 4, and 5 are largely in place, and stage 6 core primitives are now implemented.</li>
+              <li><strong>Current focus:</strong> finish stage 6 integration and hardening by running live ride-context flows through the OpenAI path.</li>
+              <li><strong>Next delivery target:</strong> stage 7 channel integration, so prepared ride contexts are reachable from Telegram end to end.</li>
               <li><strong>Can wait a bit:</strong> stage 3 service fetching is helpful, but not required for pace and timing answers.</li>
               <li><strong>After that:</strong> stage 7 Telegram and AWS deployment turns the companion into something you can actually message from the bike.</li>
             </ul>
@@ -426,19 +427,21 @@
           <article class="stage">
             <div class="stage-head">
               <h3>Stage 6<br />Agent Core</h3>
-              <span class="badge active">Next</span>
+              <span class="badge active">In Progress</span>
             </div>
             <p class="goal">Goal: a provider-agnostic brain that can answer questions against ride context, with OpenAI as the active provider now.</p>
             <ul>
-              <li><strong>Provider abstraction:</strong> define a shared agent interface and provider selection via environment config.</li>
-              <li><strong>OpenAI runtime:</strong> implement the active runtime path in <code>src/agent/agent.ts</code>.</li>
-              <li><strong>Bedrock fallback:</strong> keep a Bedrock adapter path that can be re-enabled after Anthropic FTU authorization is resolved.</li>
-              <li><strong>Prompt assembly:</strong> <code>src/agent/system-prompt.ts</code>.</li>
-              <li><strong>First tools:</strong> pace check, nearby lookup, and schedule lookup.</li>
-              <li><strong>Integration test:</strong> GPS position plus rider question returns a sensible pacing answer across provider implementations.</li>
+              <li><strong>Provider abstraction:</strong> completed with env-based provider selection and shared client contract.</li>
+              <li><strong>OpenAI runtime:</strong> completed in <code>src/agent/agent.ts</code> with a Responses API tool-calling loop and max-round guardrails.</li>
+              <li><strong>Bedrock fallback:</strong> fallback adapter path remains in place for re-enable once Anthropic FTU authorization is resolved.</li>
+              <li><strong>Prompt assembly:</strong> completed in <code>src/agent/system-prompt.ts</code>.</li>
+              <li><strong>First tools:</strong> implemented pace check, nearby lookup, and schedule lookup under <code>src/agent/tools/</code>.</li>
+              <li><strong>Ride-context orchestration:</strong> implemented deterministic and live-tool execution paths, plus ride-name context loading helpers.</li>
+              <li><strong>Test coverage:</strong> provider, tool, context store, and ride-agent tests are in place and passing.</li>
+              <li><strong>Remaining integration:</strong> wire channel entrypoints to the live-tool ride-agent path and validate a real OpenAI-backed flow.</li>
               <li><strong>Ops baseline:</strong> OpenAI API key for delivery, AWS profile <code>slowtarget</code> in <code>eu-west-2</code> retained for fallback verification.</li>
             </ul>
-            <div class="testable"><strong>Testable:</strong> ask “how am I doing?” with lat/lon and get a useful response.</div>
+            <div class="testable"><strong>Testable:</strong> ask “how am I doing?” with lat/lon and get a useful response with tool-backed context through the active provider path.</div>
           </article>
 
           <article class="stage">
@@ -452,6 +455,8 @@
               <li><strong>AWS shape:</strong> Lambda handlers plus API Gateway webhook wiring.</li>
               <li><strong>Ride context loading:</strong> initialize context on cold start.</li>
               <li><strong>Rider flow:</strong> live location plus voice question becomes an agent answer.</li>
+              <li><strong>Organizer route-check mode:</strong> accept spoken or typed route notes and store structured note entries with timestamp and snapped route km.</li>
+              <li><strong>Cue drafting command:</strong> support messages like “add a cue turn left signposted Dulverton” and convert them into draft RWGPS cue payloads.</li>
             </ul>
             <div class="testable"><strong>Testable:</strong> message the bot and get a pace-aware answer back.</div>
           </article>
@@ -516,6 +521,51 @@
             </ul>
             <div class="testable"><strong>Testable:</strong> ask “where’s the next control?” on a LEJOG ride and get the right answer.</div>
           </article>
+
+          <article class="stage">
+            <div class="stage-head">
+              <h3>Stage 12<br />Organizer Notes &amp; RWGPS Cue Sync</h3>
+              <span class="badge">Operations</span>
+            </div>
+            <p class="goal">Goal: let route organizers record notes on the road and turn them into RWGPS-ready cues.</p>
+            <ul>
+              <li><strong>Capture:</strong> save organizer notes from Telegram text or voice with ride name, snapped km, and optional photo/location metadata.</li>
+              <li><strong>Normalize:</strong> classify each note as cue, hazard, surface warning, or info point using deterministic parsing plus LLM cleanup.</li>
+              <li><strong>Review queue:</strong> provide a draft cue list that can be reviewed, edited, approved, and rejected before upload.</li>
+              <li><strong>RWGPS sync:</strong> push approved cues to the target RWGPS route via API with retry and idempotency safeguards.</li>
+              <li><strong>Audit trail:</strong> keep source message, transformed cue text, and RWGPS response IDs for traceability.</li>
+            </ul>
+            <div class="testable"><strong>Testable:</strong> record three organizer notes during a recce ride, approve them, sync to RWGPS, and verify cues appear at expected route positions.</div>
+          </article>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <div>
+            <h2>Feature Sequence (Impact vs Effort)</h2>
+            <p>Prioritized additions inspired by route-planning tools while preserving Domestique's assistant-first focus.</p>
+          </div>
+        </div>
+        <div class="meta-grid">
+          <article class="card">
+            <h2>Near-term</h2>
+            <ul class="decision-list">
+              <li><strong>Opening-hours-aware nearby filtering (Stage 6/7):</strong> impact high, effort medium.</li>
+              <li><strong>Organizer note capture and cue drafting (Stage 7):</strong> impact high, effort medium.</li>
+              <li><strong>Favorites in ride context (Stage 7/12):</strong> impact medium, effort low.</li>
+              <li><strong>Routebook export from approved notes (Stage 12):</strong> impact high, effort medium.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <h2>Later</h2>
+            <ul class="decision-list">
+              <li><strong>Radius mode without prepared GPX (Stage 9/10):</strong> impact medium, effort medium.</li>
+              <li><strong>Wind and gradient advisory layer (Stage 9):</strong> impact medium, effort medium.</li>
+              <li><strong>Offline-first cached ride brief (Stage 10):</strong> impact high, effort high.</li>
+              <li><strong>Map-layer parity enhancements (post-Stage 10):</strong> impact medium, effort high.</li>
+            </ul>
+          </article>
         </div>
       </section>
 
@@ -539,6 +589,8 @@
               <li><strong>Upcoming ride input:</strong> RWGPS link or GPX file, plus distance, start time, and target pace.</li>
               <li><strong>Controls:</strong> are there control cutoffs or only a target average speed?</li>
               <li><strong>RWGPS OAuth URL set:</strong> what are the canonical application URL, webhook URL, and redirect URIs for dev and prod?</li>
+              <li><strong>Organizer workflow policy:</strong> should all captured notes auto-create draft cues, or require an explicit “add cue” command?</li>
+              <li><strong>Cue review ownership:</strong> who can approve, edit, and publish cue drafts back to RWGPS?</li>
               <li><strong>Provider switch criteria:</strong> what acceptance checks must pass before Bedrock is promoted back to default?</li>
               <li><strong>Bedrock unblock status:</strong> when will AWS support clear Anthropic FTU authorization for this account or org?</li>
               <li><strong>Bot identity:</strong> create the Telegram bot and settle on its public name.</li>
