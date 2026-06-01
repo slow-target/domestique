@@ -463,6 +463,10 @@
             </div>
             <p class="goal">Goal: let future users link their own RWGPS accounts safely.</p>
             <ul>
+              <li><strong>RWGPS app registration:</strong> create or update RWGPS API client before Cognito federation work starts.</li>
+              <li><strong>RWGPS required URLs:</strong> configure application URL, webhook URL, and all redirect URIs for every active environment.</li>
+              <li><strong>URL template to fill in:</strong> Dev application URL <code>https://&lt;dev-domain&gt;</code>, dev webhook URL <code>https://&lt;dev-domain&gt;/channels/rwgps/webhook</code>, dev redirect URI <code>https://&lt;dev-cognito-domain&gt;/oauth2/idpresponse</code>; Prod application URL <code>https://&lt;prod-domain&gt;</code>, prod webhook URL <code>https://&lt;prod-domain&gt;/channels/rwgps/webhook</code>, prod redirect URI <code>https://&lt;prod-cognito-domain&gt;/oauth2/idpresponse</code>.</li>
+              <li><strong>Redirect URI alignment:</strong> ensure RWGPS redirect URIs match Cognito hosted UI callback and sign-out endpoints exactly.</li>
               <li><strong>Cognito user pool:</strong> create the auth boundary.</li>
               <li><strong>Federation:</strong> register RWGPS as an OAuth provider.</li>
               <li><strong>Token flow:</strong> broker RWGPS API access through Cognito.</li>
@@ -534,6 +538,7 @@
             <ul class="question-list">
               <li><strong>Upcoming ride input:</strong> RWGPS link or GPX file, plus distance, start time, and target pace.</li>
               <li><strong>Controls:</strong> are there control cutoffs or only a target average speed?</li>
+              <li><strong>RWGPS OAuth URL set:</strong> what are the canonical application URL, webhook URL, and redirect URIs for dev and prod?</li>
               <li><strong>Provider switch criteria:</strong> what acceptance checks must pass before Bedrock is promoted back to default?</li>
               <li><strong>Bedrock unblock status:</strong> when will AWS support clear Anthropic FTU authorization for this account or org?</li>
               <li><strong>Bot identity:</strong> create the Telegram bot and settle on its public name.</li>
