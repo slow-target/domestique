@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { InMemoryRideSessionStore } from '../ride-session.js';
 import { handleTelegramWebhook } from '../webhook.js';
 
 describe('handleTelegramWebhook', () => {
@@ -27,7 +28,7 @@ describe('handleTelegramWebhook', () => {
     expect(sent).toEqual([{ chatId: '123', text: 'You are 12 minutes ahead.' }]);
   });
 
-  it('asks for ride when no ride tag and no default configured', async () => {
+  it('returns no-active-ride guidance when no ride tag and no default configured', async () => {
     const sent: Array<{ chatId: string; text: string }> = [];
 
     await handleTelegramWebhook(
@@ -48,6 +49,43 @@ describe('handleTelegramWebhook', () => {
       },
     );
 
-    expect(sent[0]?.text).toContain('Please include a ride tag');
+    expect(sent[0]?.text).toContain('No active ride context');
+  });
+
+  it('uses active ride from session store when no ride tag is supplied', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+    const sessionStore = new InMemoryRideSessionStore();
+    sessionStore.set('444', {
+      rideName: 'club-100k',
+      startIso: '2026-07-01T08:00:00Z',
+      paceKmh: 25,
+      expectedEndIso: '2026-07-01T12:00:00Z',
+      activeUntilIso: '2026-07-01T14:00:00Z',
+      contingencyMinutes: 120,
+    });
+
+    await handleTelegramWebhook(
+      {
+        update_id: 1,
+        message: {
+          date: 1_717_000_000,
+          chat: { id: 444 },
+          text: 'how am i doing?',
+          location: { latitude: 51.1, longitude: -2.4 },
+        },
+      },
+      {
+        botToken: 'token',
+        askRideQuestion: async () => 'Using active ride context.',
+        rideCommands: {
+          sessionStore,
+        },
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(sent[0]?.text).toBe('Using active ride context.');
   });
 });
