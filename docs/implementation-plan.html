@@ -317,7 +317,8 @@
             <ul class="decision-list">
               <li><strong>Hosting:</strong> AWS Lambda plus API Gateway in <code>eu-west-2</code>.</li>
               <li><strong>LLM:</strong> OpenAI first for delivery, Bedrock as a fallback path once Anthropic authorization is cleared.</li>
-              <li><strong>Primary rider channel:</strong> Telegram with text, voice, and live location.</li>
+              <li><strong>Primary rider channel:</strong> Telegram with text, voice, and live location via bot display name <code>Crank</code> and username <code>@crankbot</code>.</li>
+              <li><strong>Webhook style:</strong> bot-specific environment paths under a single API domain.</li>
               <li><strong>Package manager:</strong> <code>npm</code>.</li>
             </ul>
           </article>
@@ -453,8 +454,14 @@
             <ul>
               <li><strong>Telegram handling:</strong> text, voice, and live location message support.</li>
               <li><strong>AWS shape:</strong> Lambda handlers plus API Gateway webhook wiring.</li>
+              <li><strong>Webhook URLs (locked):</strong> <code>https://api.problemsolver.co.uk/dev/telegram/crank/webhook</code> and <code>https://api.problemsolver.co.uk/prod/telegram/crank/webhook</code>.</li>
+              <li><strong>Domain strategy:</strong> use custom domain <code>api.problemsolver.co.uk</code> backed by API Gateway custom domain + TLS certificate.</li>
               <li><strong>Ride context loading:</strong> initialize context on cold start.</li>
               <li><strong>Rider flow:</strong> live location plus voice question becomes an agent answer.</li>
+              <li><strong>Ride commands (locked):</strong> <code>/ride &lt;name|number&gt;</code> prepares or loads context, asks start date/time and pace, and replies with expected finish time plus contingency.</li>
+              <li><strong>Ride list and clear (locked):</strong> <code>/list</code> returns recently added routes; <code>/ride clear</code> removes active ride context.</li>
+              <li><strong>Default ride behavior (locked):</strong> active ride persists for expected duration + 50%, unless overridden by a new <code>/ride</code> or <code>/ride clear</code>.</li>
+              <li><strong>No-active-ride behavior (locked):</strong> ride update commands are refused with a clear message; read-only questions still answer with best-effort location context.</li>
               <li><strong>Organizer route-check mode:</strong> accept spoken or typed route notes and store structured note entries with timestamp and snapped route km.</li>
               <li><strong>Cue drafting command:</strong> support messages like “add a cue turn left signposted Dulverton” and convert them into draft RWGPS cue payloads.</li>
             </ul>
@@ -577,7 +584,9 @@
               <li><strong>Hosting:</strong> AWS Lambda plus API Gateway.</li>
               <li><strong>Model provider strategy:</strong> OpenAI now to unblock delivery; Bedrock Claude path stays in-code as a fallback when account authorization is complete.</li>
               <li><strong>Pace model:</strong> flat speed first, elevation adjustment later.</li>
-              <li><strong>Primary rider channel:</strong> Telegram bot.</li>
+              <li><strong>Primary rider channel:</strong> Telegram bot <code>Crank</code> (<code>@crankbot</code>).</li>
+              <li><strong>Webhook pattern:</strong> bot-specific path by environment under <code>api.problemsolver.co.uk</code>.</li>
+              <li><strong>Ride strategy:</strong> set via <code>/ride</code>, allow overrides, expose <code>/list</code> and <code>/ride clear</code>, and expire active context at planned duration + 50%.</li>
               <li><strong>Future channels:</strong> WhatsApp and Discord.</li>
               <li><strong>Weather source:</strong> Open-Meteo.</li>
             </ul>
@@ -593,7 +602,7 @@
               <li><strong>Cue review ownership:</strong> who can approve, edit, and publish cue drafts back to RWGPS?</li>
               <li><strong>Provider switch criteria:</strong> what acceptance checks must pass before Bedrock is promoted back to default?</li>
               <li><strong>Bedrock unblock status:</strong> when will AWS support clear Anthropic FTU authorization for this account or org?</li>
-              <li><strong>Bot identity:</strong> create the Telegram bot and settle on its public name.</li>
+              <li><strong>Telegram rename execution:</strong> username change requires BotFather; display name can be set via Bot API method <code>setMyName</code>.</li>
             </ul>
           </article>
         </div>
