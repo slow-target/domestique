@@ -17,6 +17,12 @@ export interface RidePreparationInput {
 
 export interface RidePreparationResult extends ActiveRideSession {}
 
+interface PendingRideSetup {
+  rideName: string;
+  startIso?: string;
+  paceKmh?: number;
+}
+
 export interface RideCommandDependencies {
   listRides?: () => Promise<string[]>;
   prepareRide?: (input: RidePreparationInput) => Promise<RidePreparationResult>;
@@ -32,12 +38,16 @@ export interface RideSessionStore {
   get(chatId: string, nowIso: string): ActiveRideSession | undefined;
   set(chatId: string, session: ActiveRideSession): void;
   clear(chatId: string): void;
+  getPending(chatId: string): PendingRideSetup | undefined;
+  setPending(chatId: string, pending: PendingRideSetup): void;
+  clearPending(chatId: string): void;
   addRecent(chatId: string, rideName: string): void;
   listRecent(chatId: string): string[];
 }
 
 export class InMemoryRideSessionStore implements RideSessionStore {
   private readonly active = new Map<string, ActiveRideSession>();
+  private readonly pending = new Map<string, PendingRideSetup>();
   private readonly recent = new Map<string, string[]>();
 
   public get(chatId: string, nowIso: string): ActiveRideSession | undefined {
@@ -69,6 +79,18 @@ export class InMemoryRideSessionStore implements RideSessionStore {
     this.active.delete(chatId);
   }
 
+  public getPending(chatId: string): PendingRideSetup | undefined {
+    return this.pending.get(chatId);
+  }
+
+  public setPending(chatId: string, pending: PendingRideSetup): void {
+    this.pending.set(chatId, pending);
+  }
+
+  public clearPending(chatId: string): void {
+    this.pending.delete(chatId);
+  }
+
   public addRecent(chatId: string, rideName: string): void {
     const current = this.recent.get(chatId) ?? [];
     const deduped = [rideName, ...current.filter((entry) => entry !== rideName)].slice(0, 10);
@@ -88,36 +110,96 @@ export async function handleRideCommand(
 ): Promise<RideCommandResult> {
   const trimmed = text.trim();
 
-  if (/^\/list\b/i.test(trimmed)) {
-    const rides = await resolveRideList(chatId, deps);
-    if (rides.length === 0) {
-      return {
-        handled: true,
-        replyText: 'No routes are in your recent list yet. Use /ride <name> to set one.',
-      };
-    }
+  const pendingOrCancel = await handlePendingOrCancel(chatId, trimmed, deps);
+  if (pendingOrCancel) {
+    return pendingOrCancel;
+  }
 
-    const lines = rides.map((ride, index) => `${index + 1}. ${ride}`);
-    return {
-      handled: true,
-      replyText: `Recent routes:\n${lines.join('\n')}`,
-    };
+  const listResult = await handleListCommand(chatId, trimmed, deps);
+  if (listResult) {
+    return listResult;
   }
 
   if (!/^\/ride\b/i.test(trimmed)) {
     return { handled: false };
   }
 
+  const stateCommandResult = handleRideStateCommand(chatId, trimmed, nowIso, deps);
+  if (stateCommandResult) {
+    return stateCommandResult;
+  }
+
+  return runRideSetCommand(chatId, trimmed, deps);
+}
+
+async function handlePendingOrCancel(
+  chatId: string,
+  trimmed: string,
+  deps: RideCommandDependencies,
+): Promise<RideCommandResult | undefined> {
+  const store = deps.sessionStore;
+
+  if (/^\/ride\s+cancel\b/i.test(trimmed)) {
+    store?.clearPending(chatId);
+    return {
+      handled: true,
+      replyText: 'Pending ride setup cancelled.',
+    };
+  }
+
+  if (!trimmed.startsWith('/')) {
+    const pending = store?.getPending(chatId);
+    if (pending) {
+      return continuePendingRideSetup(chatId, trimmed, pending, deps);
+    }
+  }
+
+  return undefined;
+}
+
+async function handleListCommand(
+  chatId: string,
+  trimmed: string,
+  deps: RideCommandDependencies,
+): Promise<RideCommandResult | undefined> {
+  if (!/^\/list\b/i.test(trimmed)) {
+    return undefined;
+  }
+
+  const rides = await resolveRideList(chatId, deps);
+  if (rides.length === 0) {
+    return {
+      handled: true,
+      replyText: 'No routes are in your recent list yet. Use /ride <name> to set one.',
+    };
+  }
+
+  const lines = rides.map((ride, index) => `${index + 1}. ${ride}`);
+  return {
+    handled: true,
+    replyText: `Recent routes:\n${lines.join('\n')}`,
+  };
+}
+
+function handleRideStateCommand(
+  chatId: string,
+  trimmed: string,
+  nowIso: string,
+  deps: RideCommandDependencies,
+): RideCommandResult | undefined {
+  const store = deps.sessionStore;
+
   if (/^\/ride\s+clear\b/i.test(trimmed)) {
-    deps.sessionStore?.clear(chatId);
+    store?.clear(chatId);
+    store?.clearPending(chatId);
     return {
       handled: true,
       replyText: 'Ride context cleared. I have no ride currently in my context.',
     };
   }
 
-  const currentSession = deps.sessionStore?.get(chatId, nowIso);
   if (/^\/ride\s*$/i.test(trimmed)) {
+    const currentSession = store?.get(chatId, nowIso);
     if (!currentSession) {
       return {
         handled: true,
@@ -131,6 +213,16 @@ export async function handleRideCommand(
     };
   }
 
+  return undefined;
+}
+
+async function runRideSetCommand(
+  chatId: string,
+  trimmed: string,
+  deps: RideCommandDependencies,
+): Promise<RideCommandResult> {
+  const store = deps.sessionStore;
+
   const parsed = await parseRideSetCommand(chatId, trimmed, deps);
   if ('error' in parsed) {
     return {
@@ -140,9 +232,22 @@ export async function handleRideCommand(
   }
 
   if (!parsed.startIso || !parsed.paceKmh) {
+    store?.setPending(chatId, {
+      rideName: parsed.rideName,
+      startIso: parsed.startIso,
+      paceKmh: parsed.paceKmh,
+    });
+
+    if (!parsed.startIso) {
+      return {
+        handled: true,
+        replyText: `Ride ${parsed.rideName} selected. Send start datetime (ISO), for example 2026-07-01T08:00:00Z.`,
+      };
+    }
+
     return {
       handled: true,
-      replyText: 'To set a ride, use /ride <name|number> --start <ISO datetime> --pace <kmh>.',
+      replyText: `Start time set to ${parsed.startIso}. Now send target pace in km/h, for example 25.`,
     };
   }
 
@@ -153,8 +258,74 @@ export async function handleRideCommand(
     paceKmh: parsed.paceKmh,
   });
 
-  deps.sessionStore?.set(chatId, session);
-  deps.sessionStore?.addRecent(chatId, session.rideName);
+  store?.set(chatId, session);
+  store?.addRecent(chatId, session.rideName);
+  store?.clearPending(chatId);
+
+  return {
+    handled: true,
+    replyText: `Ride ready: ${session.rideName}\nExpected end: ${session.expectedEndIso}\nContingency: ${session.contingencyMinutes} min\nActive until: ${session.activeUntilIso}`,
+  };
+}
+
+async function continuePendingRideSetup(
+  chatId: string,
+  text: string,
+  pending: PendingRideSetup,
+  deps: RideCommandDependencies,
+): Promise<RideCommandResult> {
+  const store = deps.sessionStore;
+  const next = { ...pending };
+
+  if (!next.startIso) {
+    const startIso = parseStartIso(text);
+    if (!startIso) {
+      return {
+        handled: true,
+        replyText: 'Start datetime not recognised. Send ISO format like 2026-07-01T08:00:00Z.',
+      };
+    }
+
+    next.startIso = startIso;
+    if (!next.paceKmh) {
+      store?.setPending(chatId, next);
+      return {
+        handled: true,
+        replyText: `Start time set to ${startIso}. Now send target pace in km/h, for example 25.`,
+      };
+    }
+  }
+
+  if (!next.paceKmh) {
+    const paceKmh = parsePace(text);
+    if (!paceKmh) {
+      return {
+        handled: true,
+        replyText: 'Pace not recognised. Send a positive number in km/h, for example 25.',
+      };
+    }
+
+    next.paceKmh = paceKmh;
+  }
+
+  if (!next.startIso || !next.paceKmh) {
+    store?.setPending(chatId, next);
+    return {
+      handled: true,
+      replyText: 'Ride setup is incomplete. Use /ride cancel to abort and try again.',
+    };
+  }
+
+  const prepare = deps.prepareRide ?? defaultPrepareRide;
+  const session = await prepare({
+    rideName: next.rideName,
+    startIso: next.startIso,
+    paceKmh: next.paceKmh,
+  });
+
+  store?.set(chatId, session);
+  store?.addRecent(chatId, session.rideName);
+  store?.clearPending(chatId);
 
   return {
     handled: true,
@@ -233,6 +404,34 @@ async function resolveRideList(chatId: string, deps: RideCommandDependencies): P
   }
 
   return deps.sessionStore?.listRecent(chatId) ?? [];
+}
+
+function parseStartIso(value: string): string | undefined {
+  const token = value.trim().split(/\s+/)[0];
+  if (!token) {
+    return undefined;
+  }
+
+  const date = new Date(token);
+  if (Number.isNaN(date.getTime())) {
+    return undefined;
+  }
+
+  return date.toISOString();
+}
+
+function parsePace(value: string): number | undefined {
+  const match = /(\d+(?:\.\d+)?)/.exec(value);
+  if (!match?.[1]) {
+    return undefined;
+  }
+
+  const parsed = Number(match[1]);
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return undefined;
+  }
+
+  return parsed;
 }
 
 async function defaultPrepareRide(input: RidePreparationInput): Promise<RidePreparationResult> {
