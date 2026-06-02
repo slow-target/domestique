@@ -1,4 +1,7 @@
-import packageJson from '../../package.json';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const packageJson = require('../../package.json') as { name: string; version: string };
 
 export interface AppInfo {
   service: string;

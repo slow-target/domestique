@@ -170,6 +170,32 @@
         "lambda:ListFunctions"
       ],
       "Resource": "*"
+    },
+    {
+      "Sid": "DescribeCloudWatchLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogGroups",
+        "logs:GetQueryResults"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ReadDomestiqueLambdaLogs",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogStreams",
+        "logs:GetLogEvents",
+        "logs:FilterLogEvents",
+        "logs:StartQuery",
+        "logs:StopQuery"
+      ],
+      "Resource": [
+        "arn:aws:logs:eu-west-2:563013134599:log-group:/aws/lambda/domestique-dev",
+        "arn:aws:logs:eu-west-2:563013134599:log-group:/aws/lambda/domestique-dev:*",
+        "arn:aws:logs:eu-west-2:563013134599:log-group:/aws/lambda/domestique-prod",
+        "arn:aws:logs:eu-west-2:563013134599:log-group:/aws/lambda/domestique-prod:*"
+      ]
     }
   ]
 }
