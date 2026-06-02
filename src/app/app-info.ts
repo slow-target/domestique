@@ -1,7 +1,23 @@
 import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
-const packageJson = require('../../package.json') as { name: string; version: string };
+const packageJson = loadPackageJson();
+
+function loadPackageJson(): { name: string; version: string } {
+  // In source, this file is at src/app; in builds, it is at dist/src/app.
+  // Try dist-friendly path first, then source path for local test/runtime.
+  const candidates = ['../../../package.json', '../../package.json'];
+
+  for (const candidate of candidates) {
+    try {
+      return require(candidate) as { name: string; version: string };
+    } catch {
+      // Try the next candidate path.
+    }
+  }
+
+  throw new Error('Unable to load package.json for app info');
+}
 
 export interface AppInfo {
   service: string;
