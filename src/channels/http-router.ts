@@ -174,6 +174,8 @@ async function routeKnownRequest(
   deps: HttpRouterDependencies,
   responseHeaders: Record<string, string>,
 ): Promise<HttpRouterResponse | undefined> {
+  const requestId = request.headers?.['x-correlation-id'] ?? request.headers?.['x-request-id'];
+
   if (method === 'GET' && request.path === '/health') {
     return ok(
       {
@@ -194,7 +196,6 @@ async function routeKnownRequest(
 
   if (method === 'POST' && request.path === '/ask') {
     const body = parseJsonBody<AskApiRequest>(request.body);
-    const requestId = request.headers?.['x-correlation-id'] ?? request.headers?.['x-request-id'];
     const result = await handleAskApi(
       body,
       deps.askRideQuestion ?? defaultAskRideQuestion,
@@ -219,9 +220,14 @@ async function routeKnownRequest(
   if (method === 'POST' && request.path === '/rwgps/link/start') {
     const body = parseJsonBody<{ userId: string }>(request.body);
     const startRwgpsLinkApi = deps.startRwgpsLinkApi ?? handleRwgpsLinkStartApi;
-    const result = await startRwgpsLinkApi({
-      userId: body.userId,
-    });
+    const result = await startRwgpsLinkApi(
+      {
+        userId: body.userId,
+      },
+      {
+        requestId,
+      },
+    );
     return ok(result, responseHeaders);
   }
 
@@ -230,10 +236,15 @@ async function routeKnownRequest(
     const state = request.query?.state;
     const completeRwgpsCallbackApi =
       deps.completeRwgpsCallbackApi ?? handleRwgpsCallbackApi;
-    const result = await completeRwgpsCallbackApi({
-      code: code ?? '',
-      state: state ?? '',
-    });
+    const result = await completeRwgpsCallbackApi(
+      {
+        code: code ?? '',
+        state: state ?? '',
+      },
+      {
+        requestId,
+      },
+    );
     return ok(result, responseHeaders);
   }
 

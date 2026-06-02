@@ -37,4 +37,52 @@ describe('rwgps-api handlers', () => {
     await expect(handleRwgpsLinkStartApi({ userId: '' })).rejects.toThrow('userId is required');
     await expect(handleRwgpsCallbackApi({ code: '', state: '' })).rejects.toThrow('code and state are required');
   });
+
+  it('includes requestId in start success log context', async () => {
+    let receivedRequestId: string | undefined;
+
+    await handleRwgpsLinkStartApi(
+      { userId: 'user-1' },
+      {
+        requestId: 'req-start-1',
+        startLink: async () => ({
+          authorizeUrl: 'https://ridewithgps.com/oauth/authorize?state=abc',
+          stateToken: 'abc',
+        }),
+        logger: {
+          info: (_event, fields) => {
+            receivedRequestId = fields?.requestId as string | undefined;
+          },
+          error: () => {
+            // no-op for test logger
+          },
+        },
+      },
+    );
+
+    expect(receivedRequestId).toBe('req-start-1');
+  });
+
+  it('includes requestId in callback failure log context', async () => {
+    let receivedRequestId: string | undefined;
+
+    await expect(
+      handleRwgpsCallbackApi(
+        { code: '', state: '' },
+        {
+          requestId: 'req-callback-err-1',
+          logger: {
+            info: () => {
+              // no-op for test logger
+            },
+            error: (_event, _error, fields) => {
+              receivedRequestId = fields?.requestId as string | undefined;
+            },
+          },
+        },
+      ),
+    ).rejects.toThrow('code and state are required');
+
+    expect(receivedRequestId).toBe('req-callback-err-1');
+  });
 });

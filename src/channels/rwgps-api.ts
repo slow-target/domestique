@@ -25,14 +25,25 @@ export interface RwgpsCallbackApiResponse {
   rwgpsAccountId?: string;
 }
 
+export interface RwgpsLinkStartApiOptions {
+  logger?: AppLogger;
+  startLink?: (input: StartRwgpsLinkInput) => Promise<{ authorizeUrl: string; stateToken: string }>;
+  env?: NodeJS.ProcessEnv;
+  requestId?: string;
+}
+
+export interface RwgpsCallbackApiOptions {
+  logger?: AppLogger;
+  completeLink?: (input: CompleteRwgpsLinkInput) => Promise<RwgpsCallbackApiResponse>;
+  env?: NodeJS.ProcessEnv;
+  requestId?: string;
+}
+
 export async function handleRwgpsLinkStartApi(
   body: RwgpsLinkStartApiRequest,
-  options?: {
-    logger?: AppLogger;
-    startLink?: (input: StartRwgpsLinkInput) => Promise<{ authorizeUrl: string; stateToken: string }>;
-    env?: NodeJS.ProcessEnv;
-  },
+  options?: RwgpsLinkStartApiOptions,
 ): Promise<RwgpsLinkStartApiResponse> {
+  const requestId = options?.requestId;
   const logger = options?.logger ?? createConsoleLogger();
 
   try {
@@ -46,25 +57,28 @@ export async function handleRwgpsLinkStartApi(
       env: options?.env,
     });
 
-    logger.info('rwgps.oauth.start', { userId: body.userId });
+    logger.info('rwgps.oauth.start', {
+      requestId,
+      userId: body.userId,
+    });
 
     return {
       authorizeUrl: result.authorizeUrl,
     };
   } catch (error) {
-    logger.error('rwgps.oauth.start_failed', error, { userId: body.userId });
+    logger.error('rwgps.oauth.start_failed', error, {
+      requestId,
+      userId: body.userId,
+    });
     throw error;
   }
 }
 
 export async function handleRwgpsCallbackApi(
   query: RwgpsCallbackApiRequest,
-  options?: {
-    logger?: AppLogger;
-    completeLink?: (input: CompleteRwgpsLinkInput) => Promise<RwgpsCallbackApiResponse>;
-    env?: NodeJS.ProcessEnv;
-  },
+  options?: RwgpsCallbackApiOptions,
 ): Promise<RwgpsCallbackApiResponse> {
+  const requestId = options?.requestId;
   const logger = options?.logger ?? createConsoleLogger();
 
   try {
@@ -80,6 +94,7 @@ export async function handleRwgpsCallbackApi(
     });
 
     logger.info('rwgps.oauth.callback', {
+      requestId,
       userId: result.userId,
       rwgpsAccountId: result.rwgpsAccountId,
     });
@@ -90,7 +105,9 @@ export async function handleRwgpsCallbackApi(
       rwgpsAccountId: result.rwgpsAccountId,
     };
   } catch (error) {
-    logger.error('rwgps.oauth.callback_failed', error);
+    logger.error('rwgps.oauth.callback_failed', error, {
+      requestId,
+    });
     throw error;
   }
 }
