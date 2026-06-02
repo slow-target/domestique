@@ -149,4 +149,42 @@ describe('http-router', () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers?.['x-request-id']).toBe('corr-123');
   });
+
+  it('returns 405 with allow header for known route with wrong method', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'GET',
+        path: '/ask',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(405);
+    expect(response.headers?.allow).toBe('POST,OPTIONS');
+    expect(response.body).toContain('method not allowed');
+  });
+
+  it('normalizes lowercase request methods', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'post',
+        path: '/ask',
+        body: {
+          ride: 'club-100k',
+          text: 'how am i doing?',
+          lat: 51.3,
+          lon: -2.7,
+        },
+      },
+      {
+        botToken: 'token',
+        askRideQuestion: async () => 'ok',
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('ok');
+  });
 });

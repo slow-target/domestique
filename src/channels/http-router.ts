@@ -39,8 +39,9 @@ export async function handleHttpRouter(
   deps: HttpRouterDependencies,
 ): Promise<HttpRouterResponse> {
   const responseHeaders = buildResponseHeaders(request.headers);
+  const method = request.method.toUpperCase();
 
-  if (request.method === 'OPTIONS') {
+  if (method === 'OPTIONS') {
     return {
       statusCode: 204,
       headers: responseHeaders,
@@ -48,8 +49,20 @@ export async function handleHttpRouter(
     };
   }
 
+  const allowedMethods = getAllowedMethodsForPath(request.path);
+  if (allowedMethods && !allowedMethods.includes(method)) {
+    return {
+      statusCode: 405,
+      headers: {
+        ...responseHeaders,
+        allow: [...allowedMethods, 'OPTIONS'].join(','),
+      },
+      body: JSON.stringify({ error: 'method not allowed' }),
+    };
+  }
+
   try {
-    if (request.method === 'POST' && request.path === '/ask') {
+    if (method === 'POST' && request.path === '/ask') {
       const body = parseJsonBody<AskApiRequest>(request.body);
       const requestId = request.headers?.['x-correlation-id'] ?? request.headers?.['x-request-id'];
       const result = await handleAskApi(
@@ -62,7 +75,7 @@ export async function handleHttpRouter(
       return ok(result, responseHeaders);
     }
 
-    if (request.method === 'POST' && request.path === '/telegram/webhook') {
+    if (method === 'POST' && request.path === '/telegram/webhook') {
       const update = parseJsonBody<TelegramUpdate>(request.body);
       await handleTelegramWebhook(update, {
         botToken: deps.botToken,
@@ -73,7 +86,7 @@ export async function handleHttpRouter(
       return ok({ ok: true }, responseHeaders);
     }
 
-    if (request.method === 'POST' && request.path === '/rwgps/link/start') {
+    if (method === 'POST' && request.path === '/rwgps/link/start') {
       const body = parseJsonBody<{ userId: string }>(request.body);
       const startRwgpsLinkApi = deps.startRwgpsLinkApi ?? handleRwgpsLinkStartApi;
       const result = await startRwgpsLinkApi({
@@ -82,7 +95,7 @@ export async function handleHttpRouter(
       return ok(result, responseHeaders);
     }
 
-    if (request.method === 'GET' && request.path === '/rwgps/callback') {
+    if (method === 'GET' && request.path === '/rwgps/callback') {
       const code = request.query?.code;
       const state = request.query?.state;
       const completeRwgpsCallbackApi =
@@ -178,4 +191,17 @@ function getHeaderValue(
   }
 
   return undefined;
+}
+
+function getAllowedMethodsForPath(path: string): string[] | undefined {
+  switch (path) {
+    case '/ask':
+    case '/telegram/webhook':
+    case '/rwgps/link/start':
+      return ['POST'];
+    case '/rwgps/callback':
+      return ['GET'];
+    default:
+      return undefined;
+  }
 }
