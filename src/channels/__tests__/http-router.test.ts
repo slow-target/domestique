@@ -61,10 +61,15 @@ describe('http-router', () => {
       },
       {
         botToken: 'token',
+        startRwgpsLinkApi: async ({ userId }) => ({
+          authorizeUrl: `https://example.test/auth?userId=${userId}`,
+          state: 'state-1',
+        }),
       },
     );
 
-    expect([200, 400]).toContain(start.statusCode);
+    expect(start.statusCode).toBe(200);
+    expect(start.body).toContain('authorizeUrl');
 
     const callback = await handleHttpRouter(
       {
@@ -77,10 +82,16 @@ describe('http-router', () => {
       },
       {
         botToken: 'token',
+        completeRwgpsCallbackApi: async () => ({
+          userId: 'user-1',
+          rwgpsAccountId: '42',
+          appSessionToken: 'dst.test.token',
+        }),
       },
     );
 
-    expect(callback.statusCode).toBe(400);
+    expect(callback.statusCode).toBe(200);
+    expect(callback.body).toContain('dst.test.token');
   });
 
   it('returns not found for unknown paths', async () => {

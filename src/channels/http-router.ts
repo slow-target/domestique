@@ -22,6 +22,8 @@ export interface HttpRouterDependencies {
   askRideQuestion?: TelegramWebhookDependencies['askRideQuestion'];
   askReadOnlyQuestion?: TelegramWebhookDependencies['askReadOnlyQuestion'];
   sendMessage?: TelegramWebhookDependencies['sendMessage'];
+  startRwgpsLinkApi?: typeof handleRwgpsLinkStartApi;
+  completeRwgpsCallbackApi?: typeof handleRwgpsCallbackApi;
 }
 
 const JSON_HEADERS = {
@@ -55,7 +57,8 @@ export async function handleHttpRouter(
 
     if (request.method === 'POST' && request.path === '/rwgps/link/start') {
       const body = parseJsonBody<{ userId: string }>(request.body);
-      const result = await handleRwgpsLinkStartApi({
+      const startRwgpsLinkApi = deps.startRwgpsLinkApi ?? handleRwgpsLinkStartApi;
+      const result = await startRwgpsLinkApi({
         userId: body.userId,
       });
       return ok(result);
@@ -64,7 +67,9 @@ export async function handleHttpRouter(
     if (request.method === 'GET' && request.path === '/rwgps/callback') {
       const code = request.query?.code;
       const state = request.query?.state;
-      const result = await handleRwgpsCallbackApi({
+      const completeRwgpsCallbackApi =
+        deps.completeRwgpsCallbackApi ?? handleRwgpsCallbackApi;
+      const result = await completeRwgpsCallbackApi({
         code: code ?? '',
         state: state ?? '',
       });
