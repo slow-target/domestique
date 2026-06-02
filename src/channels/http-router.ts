@@ -31,7 +31,7 @@ const JSON_HEADERS = {
   'content-type': 'application/json',
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET,HEAD,POST,OPTIONS',
-  'access-control-allow-headers': 'content-type,authorization,x-correlation-id',
+  'access-control-allow-headers': 'content-type,authorization,x-correlation-id,x-request-id',
 };
 
 export async function handleHttpRouter(

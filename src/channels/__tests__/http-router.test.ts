@@ -170,6 +170,7 @@ describe('http-router', () => {
     expect(response.statusCode).toBe(204);
     expect(response.body).toBe('');
     expect(response.headers?.['access-control-allow-methods']).toContain('OPTIONS');
+    expect(response.headers?.['access-control-allow-headers']).toContain('x-request-id');
   });
 
   it('echoes x-correlation-id as x-request-id response header', async () => {
