@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/slowtarget/domestique/compare/domestique-v0.2.0...domestique-v0.3.0) (2026-06-02)
+
+
+### Features
+
+* add OpenAPI-driven runtime contract validation ([ef3fff0](https://github.com/slowtarget/domestique/commit/ef3fff0e2dac44159a7eacabf4a3e9e370841310))
+
 ## [0.2.0](https://github.com/slowtarget/domestique/compare/domestique-v0.1.0...domestique-v0.2.0) (2026-06-02)
 
 
