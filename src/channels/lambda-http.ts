@@ -11,6 +11,12 @@ export interface ApiGatewayHttpEvent {
   queryStringParameters?: Record<string, string | undefined> | null;
   requestContext?: {
     stage?: string;
+    authorizer?: {
+      jwt?: {
+        claims?: Record<string, string | undefined>;
+      };
+      claims?: Record<string, string | undefined>;
+    };
     http?: {
       method?: string;
       path?: string;
@@ -30,7 +36,7 @@ export function createLambdaHttpHandler(deps: HttpRouterDependencies) {
   ): Promise<ApiGatewayHttpResult> {
     const path = normalizePath(event);
     const method = (event.requestContext?.http?.method ?? 'GET').toUpperCase();
-    const body = parseBody(event);
+    const body = withAuthorizerUserId(path, parseBody(event), extractAuthorizerUserId(event));
     const query = event.queryStringParameters ?? undefined;
 
     const response = await handleHttpRouter(
@@ -100,4 +106,58 @@ function toApiGatewayResult(response: HttpRouterResponse): ApiGatewayHttpResult 
     headers: response.headers,
     body: response.body,
   };
+}
+
+function extractAuthorizerUserId(event: ApiGatewayHttpEvent): string | undefined {
+  const claims = event.requestContext?.authorizer?.jwt?.claims;
+  const legacyClaims = event.requestContext?.authorizer?.claims;
+  return claims?.sub ?? claims?.username ?? legacyClaims?.sub ?? legacyClaims?.username;
+}
+
+function withAuthorizerUserId(path: string, body: unknown, userId: string | undefined): unknown {
+  if (!userId) {
+    return body;
+  }
+
+  if (path !== '/ask' && path !== '/rwgps/link/start') {
+    return body;
+  }
+
+  const parsed = parseRequestObject(body);
+  if (!parsed) {
+    return body;
+  }
+
+  if (typeof parsed.userId !== 'string' || parsed.userId.length === 0) {
+    return {
+      ...parsed,
+      userId,
+    };
+  }
+
+  return parsed;
+}
+
+function parseRequestObject(body: unknown): Record<string, unknown> | undefined {
+  if (!body) {
+    return undefined;
+  }
+
+  if (typeof body === 'string') {
+    try {
+      const parsed = JSON.parse(body) as unknown;
+      if (isRecord(parsed)) {
+        return parsed;
+      }
+      return undefined;
+    } catch {
+      return undefined;
+    }
+  }
+
+  return isRecord(body) ? body : undefined;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

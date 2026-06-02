@@ -133,4 +133,64 @@ describe('lambda-http', () => {
       }
     }
   });
+
+  it('injects userId from JWT authorizer claims for ask route', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+      askRideQuestion: async ({ userId }) => `user:${userId ?? 'none'}`,
+    });
+
+    const response = await handler({
+      rawPath: '/ask',
+      body: JSON.stringify({
+        ride: 'club-100k',
+        text: 'who am i?',
+        lat: 51.3,
+        lon: -2.7,
+      }),
+      requestContext: {
+        authorizer: {
+          jwt: {
+            claims: {
+              sub: 'user-claims-1',
+            },
+          },
+        },
+        http: {
+          method: 'POST',
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('user:user-claims-1');
+  });
+
+  it('injects userId from authorizer claims for RWGPS link start route', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+      startRwgpsLinkApi: async ({ userId }) => ({
+        authorizeUrl: 'https://example.test/auth',
+        state: `state-for-${userId}`,
+      }),
+    });
+
+    const response = await handler({
+      rawPath: '/rwgps/link/start',
+      body: JSON.stringify({}),
+      requestContext: {
+        authorizer: {
+          claims: {
+            sub: 'user-claims-2',
+          },
+        },
+        http: {
+          method: 'POST',
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('state-for-user-claims-2');
+  });
 });
