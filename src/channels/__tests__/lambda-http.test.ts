@@ -274,4 +274,27 @@ describe('lambda-http', () => {
     expect(response.statusCode).toBe(200);
     expect(response.headers?.['x-request-id']).toBe('corr-mvh-1');
   });
+
+  it('supports callback query params from multiValueQueryStringParameters', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+      completeRwgpsCallbackApi: async ({ code, state }) => ({
+        userId: `${code}:${state}`,
+        rwgpsAccountId: '42',
+        appSessionToken: 'dst.test.token',
+      }),
+    });
+
+    const response = await handler({
+      path: '/rwgps/callback',
+      httpMethod: 'GET',
+      multiValueQueryStringParameters: {
+        code: ['code-1'],
+        state: ['state-1'],
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('code-1:state-1');
+  });
 });

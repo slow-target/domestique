@@ -13,6 +13,7 @@ export interface ApiGatewayHttpEvent {
   headers?: Record<string, string | undefined> | null;
   multiValueHeaders?: Record<string, string[] | undefined> | null;
   queryStringParameters?: Record<string, string | undefined> | null;
+  multiValueQueryStringParameters?: Record<string, string[] | undefined> | null;
   requestContext?: {
     stage?: string;
     requestId?: string;
@@ -42,7 +43,7 @@ export function createLambdaHttpHandler(deps: HttpRouterDependencies) {
     const path = normalizePath(event);
     const method = (event.requestContext?.http?.method ?? event.httpMethod ?? 'GET').toUpperCase();
     const body = withAuthorizerUserId(path, parseBody(event), extractAuthorizerUserId(event));
-    const query = event.queryStringParameters ?? undefined;
+    const query = normalizeQuery(event);
     const headers = normalizeHeaders(event);
 
     const response = await handleHttpRouter(
@@ -188,6 +189,24 @@ function normalizeHeaders(event: ApiGatewayHttpEvent): Record<string, string | u
 
   if (!normalized['x-request-id'] && event.requestContext?.requestId) {
     normalized['x-request-id'] = event.requestContext.requestId;
+  }
+
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
+}
+
+function normalizeQuery(
+  event: ApiGatewayHttpEvent,
+): Record<string, string | undefined> | undefined {
+  const sourceQuery = event.queryStringParameters ?? {};
+  const sourceMultiValueQuery = event.multiValueQueryStringParameters ?? {};
+  const normalized: Record<string, string | undefined> = {};
+
+  for (const [key, value] of Object.entries(sourceMultiValueQuery)) {
+    normalized[key] = value?.[0];
+  }
+
+  for (const [key, value] of Object.entries(sourceQuery)) {
+    normalized[key] = value;
   }
 
   return Object.keys(normalized).length > 0 ? normalized : undefined;
