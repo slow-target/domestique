@@ -1,5 +1,6 @@
 export interface NormalizedChannelMessage {
   source: 'telegram' | 'api';
+  userId?: string;
   chatId: string;
   rideName?: string;
   text?: string;
@@ -20,6 +21,7 @@ export interface TelegramSendMessageRequest {
 }
 
 export interface AskRideQuestionInput {
+  userId?: string;
   rideName: string;
   text: string;
   lat: number;

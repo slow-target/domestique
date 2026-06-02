@@ -12,6 +12,9 @@ export {
 	answerRideQuestionWithClient,
 } from './agent/ride-agent.js';
 export { loadRideContext } from './agent/context-store.js';
+export { FileAppStateStore, createAppStateStoreFromEnv } from './app/file-user-store.js';
+export { InMemoryAppStateStore } from './app/user-store.js';
+export { mintAppSessionToken, verifyAppSessionToken } from './auth/session-token.js';
 export { handleAskApi } from './channels/api.js';
 export { handleRideCommand, InMemoryRideSessionStore } from './channels/ride-session.js';
 export { normalizeTelegramUpdate, parseRideName, sendTelegramMessage } from './channels/telegram.js';

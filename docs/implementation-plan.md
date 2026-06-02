@@ -116,6 +116,24 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 
 ---
 
+## Stage 7.1 — Multi-User Foundation, Persistence, and Observability
+**Goal:** make bot conversations user-aware, durable, and auditable.
+
+- [ ] Use Telegram `user_id` plus `chat_id` as the identity anchor for bot conversations.
+- [ ] Use Telegram Login Widget only if a future web UI needs sign-in; it is not the auth mechanism for bot messages.
+- [x] Persist per-user documents for preferences, RWGPS API keys, favorite locations, rides, and conversation history.
+- [x] File-backed local document store for development, with DynamoDB adapter available behind configuration for AWS deployment.
+- [x] Mint broker-issued app session tokens after RWGPS login.
+- [ ] Keep one active ride per user for the current product shape, while allowing future expansion later.
+- [ ] Log every utterance and command with request and user correlation IDs.
+- [ ] Log exceptions with clear error messages and stack traces, while redacting secrets and API keys.
+- [ ] Add routine security scans plus regular refactors to keep methods small, named well, and easy to reason about.
+- [ ] Keep channel identity separate from account auth: Telegram IDs route messages, while RWGPS and Cognito handle account linking and secrets.
+
+**Testable:** two Telegram users keep separate ride state and preferences; logs show distinct correlation IDs for commands and errors.
+
+---
+
 ## Stage 8 — RWGPS OAuth + Cognito (Auth)
 **Goal:** Federated auth so future users can link their own RWGPS accounts.
 
@@ -188,6 +206,12 @@ That's stages 0-2 + 4-7. Stage 3 (OSM services) can be skipped for a first ride 
 | LLM | AWS Bedrock (Claude) | Haiku for cost, Sonnet for quality |
 | Pace model | Flat speed | Elevation adjustment deferred |
 | Primary channel | Telegram Bot | Android phone, voice + live location |
+| Conversation identity | Telegram `user_id` + `chat_id` | Bot flows are identity-bound; web login, if added, should use Telegram Login Widget or a separate auth provider |
+| Persistence model | User/ride documents with per-user preferences, keys, favorites, rides, and history | Stored locally by default, with a DynamoDB adapter available for AWS deployment |
+| Persistence runtime | File-backed document store by default, DynamoDB via env for AWS deployment | Durable local persistence today; DynamoDB adapter is available behind configuration |
+| Observability | Structured command and error logging | Every utterance/command gets a correlation id; exceptions log error details and stack traces, with secrets redacted |
+| Security and engineering | Scan often, refactor regularly | Run security checks after meaningful commits and keep methods small, explicit, and DRY |
+| RWGPS auth | RWGPS is OAuth 2.0 only; use a thin backend OAuth broker with Cognito for app/session boundaries | Prefer standards-based auth where possible, but do not assume OIDC identity claims from RWGPS |
 | Future channels | WhatsApp, Discord | After MVP |
 | RWGPS auth | Auth token (env) → Cognito + OAuth (future) | Token available now |
 | Weather | Open-Meteo | Free, no API key needed |
@@ -197,7 +221,8 @@ That's stages 0-2 + 4-7. Stage 3 (OSM services) can be skipped for a first ride 
 
 These need answers before or during implementation:
 
-1. **Your upcoming ride** — RWGPS link or GPX file? Distance, start time, target pace?
-2. **Controls** — Does the club ride have timing controls, or just a target average?
-3. **AWS Bedrock model access** — Need to enable Claude models in `eu-west-2` via the Bedrock console. Have you done this before?
-4. **Telegram bot name** — Create via @BotFather. Suggestion: `domestique_bot`
+1. **RWGPS OAuth broker details** — mint an app session token after RWGPS login, then keep Telegram plus the broker-issued session token as the app-facing identity boundary.
+2. **Your upcoming ride** — RWGPS link or GPX file? Distance, start time, target pace?
+3. **Controls** — does the club ride have timing controls, or just a target average?
+4. **AWS Bedrock model access** — need to enable Claude models in `eu-west-2` via the Bedrock console. Have you done this before?
+5. **Telegram bot name** — create via @BotFather. Suggestion: `domestique_bot`

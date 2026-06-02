@@ -1,4 +1,7 @@
 import type { AskRideQuestionInput } from './types.js';
+import { createConsoleLogger, type AppLogger } from '../observability/logger.js';
+import { type AppStateStore } from '../app/user-store.js';
+import { createAppStateStoreFromEnv } from '../app/file-user-store.js';
 
 export interface AskApiRequest {
   ride: string;
@@ -6,6 +9,7 @@ export interface AskApiRequest {
   lat: number;
   lon: number;
   nowIso?: string;
+  userId?: string;
 }
 
 export interface AskApiResponse {
@@ -15,6 +19,10 @@ export interface AskApiResponse {
 export async function handleAskApi(
   body: AskApiRequest,
   askRideQuestion: (input: AskRideQuestionInput) => Promise<string>,
+  options?: {
+    appStateStore?: AppStateStore;
+    logger?: AppLogger;
+  },
 ): Promise<AskApiResponse> {
   if (!body.ride || !body.text) {
     throw new Error('ride and text are required');
@@ -24,12 +32,40 @@ export async function handleAskApi(
     throw new TypeError('lat and lon must be finite numbers');
   }
 
+  const logger = options?.logger ?? createConsoleLogger();
+  const appStateStore = options?.appStateStore ?? (await createAppStateStoreFromEnv());
+
+  logger.info('api.ask.received', {
+    userId: body.userId,
+    ride: body.ride,
+    text: body.text,
+  });
+
+  await appStateStore.recordUtterance({
+    actorId: body.userId ?? body.ride,
+    channel: 'api',
+    direction: 'inbound',
+    text: body.text,
+    rideName: body.ride,
+    timestampIso: body.nowIso ?? new Date().toISOString(),
+  });
+
   const answer = await askRideQuestion({
+    userId: body.userId,
     rideName: body.ride,
     text: body.text,
     lat: body.lat,
     lon: body.lon,
     nowIso: body.nowIso,
+  });
+
+  await appStateStore.recordUtterance({
+    actorId: body.userId ?? body.ride,
+    channel: 'api',
+    direction: 'outbound',
+    text: answer,
+    rideName: body.ride,
+    timestampIso: body.nowIso ?? new Date().toISOString(),
   });
 
   return { answer };

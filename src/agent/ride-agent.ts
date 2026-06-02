@@ -9,6 +9,7 @@ import { upcomingControls } from './tools/schedule.js';
 import type { AgentResponse, AgentToolDefinition, LlmClient } from './types.js';
 
 export interface RideQuestion {
+  userId?: string;
   text: string;
   context: RideContext;
   position: Coord;
@@ -17,6 +18,7 @@ export interface RideQuestion {
 }
 
 export interface RideLookupQuestion {
+  userId?: string;
   text: string;
   rideName: string;
   position: Coord;

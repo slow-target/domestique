@@ -88,4 +88,41 @@ describe('handleTelegramWebhook', () => {
 
     expect(sent[0]?.text).toBe('Using active ride context.');
   });
+
+  it('keeps ride sessions separate for different users in the same chat', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+    const sessionStore = new InMemoryRideSessionStore();
+    sessionStore.set('111', {
+      rideName: 'user-111-ride',
+      startIso: '2026-07-01T08:00:00Z',
+      paceKmh: 25,
+      expectedEndIso: '2026-07-01T12:00:00Z',
+      activeUntilIso: '2026-07-01T14:00:00Z',
+      contingencyMinutes: 120,
+    });
+
+    await handleTelegramWebhook(
+      {
+        update_id: 2,
+        message: {
+          date: 1_717_000_000,
+          from: { id: 222 },
+          chat: { id: 999 },
+          text: 'how am i doing?',
+          location: { latitude: 51.1, longitude: -2.4 },
+        },
+      },
+      {
+        botToken: 'token',
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+        rideCommands: {
+          sessionStore,
+        },
+      },
+    );
+
+    expect(sent[0]?.text).toContain('No active ride context');
+  });
 });

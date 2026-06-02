@@ -48,6 +48,7 @@ export function normalizeTelegramUpdate(update: TelegramUpdate): NormalizedChann
   if (message) {
     return {
       source: 'telegram',
+      userId: message.from ? String(message.from.id) : undefined,
       chatId: String(message.chat.id),
       text: message.text ?? message.caption,
       lat: message.location?.latitude,
@@ -60,6 +61,7 @@ export function normalizeTelegramUpdate(update: TelegramUpdate): NormalizedChann
   if (update.callback_query?.message) {
     return {
       source: 'telegram',
+      userId: String(update.callback_query.from.id),
       chatId: String(update.callback_query.message.chat.id),
       text: update.callback_query.data,
       timestampIso: new Date().toISOString(),

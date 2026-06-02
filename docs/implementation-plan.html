@@ -470,6 +470,24 @@
 
           <article class="stage">
             <div class="stage-head">
+              <h3>Stage 7.1<br />Multi-User Foundation, Persistence &amp; Observability</h3>
+              <span class="badge active">Next</span>
+            </div>
+            <p class="goal">Goal: make conversations user-aware, durable, and auditable without losing the simple bot-first flow.</p>
+            <ul>
+              <li><strong>Identity anchor:</strong> use Telegram <code>user_id</code> plus <code>chat_id</code> for bot conversations.</li>
+              <li><strong>Web login scope:</strong> Telegram Login Widget only if a future web UI needs sign-in; not for bot messages.</li>
+              <li><strong>Persistence shape:</strong> per-user documents for preferences, RWGPS API keys, favorite locations, rides, and conversation history.</li>
+              <li><strong>Ride model:</strong> one active ride per user for the current product shape, with room to expand later.</li>
+              <li><strong>Logging:</strong> every utterance and command gets a correlation id; exceptions log error details and stack traces, while secrets are redacted.</li>
+              <li><strong>Engineering guardrails:</strong> keep methods short, names explicit, and refactors routine; treat security scans as part of the workflow.</li>
+              <li><strong>Auth boundary:</strong> Telegram IDs route messages, while RWGPS and Cognito handle account linking and secrets.</li>
+            </ul>
+            <div class="testable"><strong>Testable:</strong> two Telegram users keep separate preferences and ride state; logs show distinct correlation ids for commands and errors.</div>
+          </article>
+
+          <article class="stage">
+            <div class="stage-head">
               <h3>Stage 8<br />RWGPS OAuth &amp; Cognito</h3>
               <span class="badge">Auth</span>
             </div>
@@ -585,6 +603,14 @@
               <li><strong>Model provider strategy:</strong> OpenAI now to unblock delivery; Bedrock Claude path stays in-code as a fallback when account authorization is complete.</li>
               <li><strong>Pace model:</strong> flat speed first, elevation adjustment later.</li>
               <li><strong>Primary rider channel:</strong> Telegram bot <code>Crank</code> (<code>@crankbot</code>).</li>
+              <li><strong>Conversation identity:</strong> Telegram <code>user_id</code> plus <code>chat_id</code> for bot flows; Telegram Login Widget only if a web front-end is added later.</li>
+              <li><strong>Persistence model:</strong> user and ride documents for preferences, keys, favorites, rides, and conversation history; stored locally by default, with a DynamoDB adapter available for AWS deployment.</li>
+              <li><strong>Persistence runtime:</strong> file-backed local document store by default, with a DynamoDB adapter available behind configuration for AWS deployment.</li>
+              <li><strong>App session tokens:</strong> the RWGPS broker mints its own token after login so the app keeps a clean session boundary separate from upstream OAuth tokens.</li>
+              <li><strong>Observability:</strong> structured command and error logging with correlation ids; exceptions record clear error messages and stack traces, and secrets stay redacted.</li>
+              <li><strong>Security and engineering:</strong> run security checks regularly and keep methods small, explicit, and DRY.</li>
+              <li><strong>RWGPS auth:</strong> RWGPS is OAuth 2.0 only, so use a thin backend OAuth broker with per-user token storage in DynamoDB and Cognito only for app/session boundaries.</li>
+              <li><strong>Auth boundary:</strong> Telegram IDs route messages, while RWGPS and Cognito handle account linking and secrets.</li>
               <li><strong>Webhook pattern:</strong> bot-specific path by environment under <code>api.problemsolver.co.uk</code>.</li>
               <li><strong>Ride strategy:</strong> set via <code>/ride</code>, allow overrides, expose <code>/list</code> and <code>/ride clear</code>, and expire active context at planned duration + 50%.</li>
               <li><strong>Future channels:</strong> WhatsApp and Discord.</li>
@@ -595,12 +621,9 @@
           <article class="card">
             <h2>Open questions</h2>
             <ul class="question-list">
+              <li><strong>RWGPS OAuth broker details:</strong> mint an app session token after RWGPS login, then keep Telegram plus the broker-issued session token as the app-facing identity boundary.</li>
               <li><strong>Upcoming ride input:</strong> RWGPS link or GPX file, plus distance, start time, and target pace.</li>
               <li><strong>Controls:</strong> are there control cutoffs or only a target average speed?</li>
-              <li><strong>RWGPS OAuth URL set:</strong> what are the canonical application URL, webhook URL, and redirect URIs for dev and prod?</li>
-              <li><strong>Organizer workflow policy:</strong> should all captured notes auto-create draft cues, or require an explicit “add cue” command?</li>
-              <li><strong>Cue review ownership:</strong> who can approve, edit, and publish cue drafts back to RWGPS?</li>
-              <li><strong>Provider switch criteria:</strong> what acceptance checks must pass before Bedrock is promoted back to default?</li>
               <li><strong>Bedrock unblock status:</strong> when will AWS support clear Anthropic FTU authorization for this account or org?</li>
               <li><strong>Telegram rename execution:</strong> username change requires BotFather; display name can be set via Bot API method <code>setMyName</code>.</li>
             </ul>
