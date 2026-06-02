@@ -139,8 +139,15 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL }}
+          TELEGRAM_CLEAR_SCOPED_COMMANDS: ${{ vars.TELEGRAM_CLEAR_SCOPED_COMMANDS }}
         run: |
+          EXTRA_ARGS=""
+          if [ "${TELEGRAM_CLEAR_SCOPED_COMMANDS:-false}" = "true" ]; then
+            EXTRA_ARGS="--clear-scoped-first"
+          fi
+
           node scripts/configure-telegram-bot.mjs \
             --token "$TELEGRAM_BOT_TOKEN" \
             --healthcheck-url "$HEALTHCHECK_URL" \
-            --commands-file docs/telegram/commands.json
+            --commands-file docs/telegram/commands.json \
+            $EXTRA_ARGS

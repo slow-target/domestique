@@ -6,12 +6,18 @@ function parseArgs(argv) {
     token: '',
     healthcheckUrl: '',
     commandsFile: '',
+    clearScopedFirst: false,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
     const key = argv[i];
     const value = argv[i + 1];
     if (!key?.startsWith('--')) {
+      continue;
+    }
+
+    if (key === '--clear-scoped-first') {
+      args.clearScopedFirst = true;
       continue;
     }
 
@@ -45,6 +51,12 @@ function parseArgs(argv) {
 
   return args;
 }
+
+const COMMAND_SCOPES = [
+  { name: 'default', payload: { scope: { type: 'default' } } },
+  { name: 'all_private_chats', payload: { scope: { type: 'all_private_chats' } } },
+  { name: 'all_group_chats', payload: { scope: { type: 'all_group_chats' } } },
+];
 
 function buildWebhookUrl(healthcheckUrl) {
   const url = new URL(healthcheckUrl);
@@ -89,12 +101,26 @@ async function main() {
     allowed_updates: ['message', 'edited_message', 'callback_query'],
   });
 
-  await telegramApi(args.token, 'setMyCommands', {
-    commands,
-  });
+  if (args.clearScopedFirst) {
+    for (const scope of COMMAND_SCOPES) {
+      await telegramApi(args.token, 'deleteMyCommands', scope.payload);
+    }
+  }
+
+  for (const scope of COMMAND_SCOPES) {
+    await telegramApi(args.token, 'setMyCommands', {
+      commands,
+      ...scope.payload,
+    });
+  }
 
   console.log(`Configured Telegram webhook: ${webhookUrl}`);
-  console.log(`Configured ${commands.length} Telegram commands.`);
+  if (args.clearScopedFirst) {
+    console.log('Cleared Telegram commands for scopes: default, all_private_chats, all_group_chats');
+  }
+  console.log(
+    `Configured ${commands.length} Telegram commands for scopes: default, all_private_chats, all_group_chats.`,
+  );
 }
 
 try {
