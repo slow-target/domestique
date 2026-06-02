@@ -9,6 +9,7 @@ export interface HttpRouterRequest {
   path: string;
   body?: unknown;
   query?: Record<string, string | undefined>;
+  headers?: Record<string, string | undefined>;
 }
 
 export interface HttpRouterResponse {
@@ -48,9 +49,13 @@ export async function handleHttpRouter(
   try {
     if (request.method === 'POST' && request.path === '/ask') {
       const body = parseJsonBody<AskApiRequest>(request.body);
+      const requestId = request.headers?.['x-correlation-id'] ?? request.headers?.['x-request-id'];
       const result = await handleAskApi(
         body,
         deps.askRideQuestion ?? defaultAskRideQuestion,
+        {
+          requestId,
+        },
       );
       return ok(result);
     }

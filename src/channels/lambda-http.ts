@@ -10,9 +10,11 @@ export interface ApiGatewayHttpEvent {
   httpMethod?: string;
   body?: string | null;
   isBase64Encoded?: boolean;
+  headers?: Record<string, string | undefined> | null;
   queryStringParameters?: Record<string, string | undefined> | null;
   requestContext?: {
     stage?: string;
+    requestId?: string;
     authorizer?: {
       jwt?: {
         claims?: Record<string, string | undefined>;
@@ -40,6 +42,7 @@ export function createLambdaHttpHandler(deps: HttpRouterDependencies) {
     const method = (event.requestContext?.http?.method ?? event.httpMethod ?? 'GET').toUpperCase();
     const body = withAuthorizerUserId(path, parseBody(event), extractAuthorizerUserId(event));
     const query = event.queryStringParameters ?? undefined;
+    const headers = normalizeHeaders(event);
 
     const response = await handleHttpRouter(
       {
@@ -47,6 +50,7 @@ export function createLambdaHttpHandler(deps: HttpRouterDependencies) {
         path,
         body,
         query,
+        headers,
       },
       deps,
     );
@@ -166,4 +170,19 @@ function parseRequestObject(body: unknown): Record<string, unknown> | undefined 
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function normalizeHeaders(event: ApiGatewayHttpEvent): Record<string, string | undefined> | undefined {
+  const sourceHeaders = event.headers ?? {};
+  const normalized: Record<string, string | undefined> = {};
+
+  for (const [key, value] of Object.entries(sourceHeaders)) {
+    normalized[key.toLowerCase()] = value;
+  }
+
+  if (!normalized['x-request-id'] && event.requestContext?.requestId) {
+    normalized['x-request-id'] = event.requestContext.requestId;
+  }
+
+  return Object.keys(normalized).length > 0 ? normalized : undefined;
 }

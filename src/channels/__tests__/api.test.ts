@@ -29,4 +29,31 @@ describe('handleAskApi', () => {
       ),
     ).rejects.toThrow('lat and lon must be finite numbers');
   });
+
+  it('includes requestId in log context when provided', async () => {
+    let receivedRequestId: string | undefined;
+
+    await handleAskApi(
+      {
+        ride: 'club-100k',
+        text: 'trace me',
+        lat: 51.3,
+        lon: -2.7,
+      },
+      async () => 'ok',
+      {
+        requestId: 'req-123',
+        logger: {
+          info: (_event, fields) => {
+            receivedRequestId = fields?.requestId as string | undefined;
+          },
+          error: () => {
+            // no-op for test logger
+          },
+        },
+      },
+    );
+
+    expect(receivedRequestId).toBe('req-123');
+  });
 });
