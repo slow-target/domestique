@@ -1,7 +1,7 @@
 # GitHub Actions Deploy Setup (Dev + Prod)
 
-This repo now includes a first deploy workflow at `.github/workflows/deploy-dev.yml`.
-It uses GitHub OIDC + IAM role assumption and deploys the Lambda function by uploading a zipped artifact.
+This repo now includes a single deploy workflow at `.github/workflows/deploy.yml`.
+It uses GitHub OIDC + IAM role assumption, takes a target environment (`dev` or `prod`) as a workflow input, and deploys the Lambda function by uploading a zipped artifact.
 
 ## 1. AWS IAM setup
 
@@ -87,7 +87,7 @@ Order:
 
 ## 6. Workflow notes
 
-`deploy-dev.yml` performs:
+`deploy.yml` performs:
 
 1. checkout, install, lint, test, build
 2. OIDC role assumption
@@ -95,6 +95,8 @@ Order:
 4. `update-function-code`
 5. `update-function-configuration` with environment variables
 6. `/health` smoke test
+
+Run it from GitHub Actions using `workflow_dispatch` and choose `environment = dev` or `environment = prod`.
 
 `env-check.yml` (manual `workflow_dispatch`) performs environment preflight checks for either `dev` or `prod`:
 
