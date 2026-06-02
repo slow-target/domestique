@@ -7,6 +7,7 @@ import { handleTelegramWebhook, type TelegramWebhookDependencies } from './webho
 import { operations } from '../generated/domestique-zod.js';
 
 const appStatusSchema = operations.getHealth.responses[200].content['application/json'];
+const aboutSchema = operations.getAbout.responses[200].content['application/json'];
 const askRequestSchema = operations.postAsk.requestBody.content['application/json'];
 const askResponseSchema = operations.postAsk.responses[200].content['application/json'];
 const webhookRequestSchema = operations.postTelegramWebhook.requestBody.content['application/json'];
@@ -198,6 +199,8 @@ function getAllowedMethodsForPath(path: string): string[] | undefined {
   switch (path) {
     case '/health':
       return ['GET', 'HEAD'];
+    case '/about':
+      return ['GET'];
     case '/ask':
     case '/rwgps/link/start':
       return ['POST'];
@@ -220,6 +223,10 @@ async function routeKnownRequest(
 
   if (method === 'GET' && request.path === '/health') {
     return okWithSchema(getAppStatus(), appStatusSchema, responseHeaders);
+  }
+
+  if (method === 'GET' && request.path === '/about') {
+    return okWithSchema(getAppStatus(), aboutSchema, responseHeaders);
   }
 
   if (method === 'HEAD' && request.path === '/health') {

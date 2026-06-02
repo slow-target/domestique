@@ -39,6 +39,26 @@ describe('http-router', () => {
     expect(response.body).toBe('');
   });
 
+  it('returns about payload', async () => {
+    process.env.DOMESTIQUE_ENV = 'test';
+
+    const response = await handleHttpRouter(
+      {
+        method: 'GET',
+        path: '/about',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('"ok":true');
+    const appStatus = getAppStatus();
+    expect(response.body).toContain(`"version":"${appStatus.version}"`);
+    expect(response.body).toContain('"environment":"test"');
+  });
+
   it('routes /ask requests', async () => {
     const response = await handleHttpRouter(
       {
@@ -307,6 +327,21 @@ describe('http-router', () => {
 
     expect(response.statusCode).toBe(405);
     expect(response.headers?.allow).toBe('GET,HEAD,OPTIONS');
+  });
+
+  it('returns 405 with about allow header when method is invalid', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'HEAD',
+        path: '/about',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(405);
+    expect(response.headers?.allow).toBe('GET,OPTIONS');
   });
 
   it('normalizes lowercase request methods', async () => {

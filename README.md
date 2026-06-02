@@ -42,6 +42,7 @@ For API Gateway HTTP API integration, use the concrete handler export in:
 
 It exports `handler`, which is created from environment configuration and routes:
 
+- `GET /about`
 - `POST /ask`
 - `POST /telegram/webhook`
 - `POST /rwgps/link/start`

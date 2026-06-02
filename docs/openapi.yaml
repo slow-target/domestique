@@ -16,7 +16,7 @@ paths:
   /health:
     get:
       operationId: getHealth
-      summary: Health check and app metadata
+      summary: Health check status
       responses:
         '200':
           description: Healthy status
@@ -30,6 +30,18 @@ paths:
       responses:
         '200':
           description: Healthy status
+
+  /about:
+    get:
+      operationId: getAbout
+      summary: Application metadata
+      responses:
+        '200':
+          description: App metadata
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStatus'
 
   /ask:
     post:

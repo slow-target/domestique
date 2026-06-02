@@ -47,7 +47,7 @@ export const components = {
 } as const;
 
 export const operations = {
-  /** Health check and app metadata */
+  /** Health check status */
   getHealth: {
     responses: {
       /** @description Healthy status */
@@ -63,6 +63,17 @@ export const operations = {
     responses: {
       /** @description Healthy status */
       200: z.never(),
+    },
+  },
+  /** Application metadata */
+  getAbout: {
+    responses: {
+      /** @description App metadata */
+      200: {
+        content: {
+          "application/json": components.schemas.AppStatus,
+        },
+      },
     },
   },
   /** Ask a ride question */
@@ -182,6 +193,9 @@ export const paths = {
   "/health": {
     get: operations["getHealth"],
     head: operations["headHealth"],
+  },
+  "/about": {
+    get: operations["getAbout"],
   },
   "/ask": {
     post: operations["postAsk"],
