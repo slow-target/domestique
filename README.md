@@ -34,6 +34,23 @@ OPENAI_MODEL=gpt-4.1-mini
 
 `BEDROCK_MODEL_ID` can stay set in `.env` as a fallback for the future Bedrock path.
 
+## Lambda Entrypoint
+
+For API Gateway HTTP API integration, use the concrete handler export in:
+
+- `src/channels/lambda-entrypoint.ts`
+
+It exports `handler`, which is created from environment configuration and routes:
+
+- `POST /ask`
+- `POST /telegram/webhook`
+- `POST /rwgps/link/start`
+- `GET /rwgps/callback`
+
+Required env for startup:
+
+- `TELEGRAM_BOT_TOKEN`
+
 ## Route Import (RWGPS)
 
 Import a GPX route with controls and cue sheet into RideWithGPS in one step:
