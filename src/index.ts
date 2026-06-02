@@ -22,5 +22,6 @@ export {
 } from './auth/rwgps-broker.js';
 export { handleAskApi } from './channels/api.js';
 export { handleRideCommand, InMemoryRideSessionStore } from './channels/ride-session.js';
+export { completeRwgpsLink, loadRwgpsBrokerConfigFromEnv, startRwgpsLink } from './channels/rwgps-auth.js';
 export { normalizeTelegramUpdate, parseRideName, sendTelegramMessage } from './channels/telegram.js';
 export { handleTelegramWebhook } from './channels/webhook.js';
