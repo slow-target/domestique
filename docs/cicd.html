@@ -348,9 +348,10 @@
         <span class="eyebrow">Delivery systems</span>
         <h1>CI now, CD later, and the gap in between.</h1>
         <p class="hero-copy">
-          Domestique already has real GitHub Actions automation for code health and dependency risk, but it does not
-          yet have automated packaging, environment promotion, or deploy-time smoke checks. This page documents the
-          current GitHub pipeline exactly as it exists in the repo and the target path to a safer AWS-native delivery flow.
+          Domestique already has real GitHub Actions automation for code health, dependency risk, and semantic-version
+          release management, but it does not yet have automated packaging, environment promotion, or deploy-time smoke
+          checks. This page documents the current GitHub pipeline exactly as it exists in the repo, the chosen release
+          model, and the target path to a safer AWS-native delivery flow.
         </p>
         <nav class="nav-pills" aria-label="Documentation pages">
           <a class="pill" href="./architecture.html">Architecture</a>
@@ -364,17 +365,21 @@
         <div class="section-header">
           <div>
             <h2>Current pipeline</h2>
-            <p>The current state is real CI with no automatic delivery step.</p>
+            <p>The current state is real CI plus automated semver release management, with no automatic delivery step yet.</p>
           </div>
         </div>
         <div class="metric-grid">
           <article class="metric">
-            <strong>2</strong>
-            <span>GitHub Actions workflows: one for code quality, one for security checks.</span>
+            <strong>4</strong>
+            <span>GitHub Actions workflows: CI, Security, Commitlint, and Release Please.</span>
           </article>
           <article class="metric">
             <strong>3</strong>
-            <span>Core CI checks on every PR and push to main: lint, test, build.</span>
+            <span>Merge-gate workflows on PRs and pushes: CI, Security, and Commitlint.</span>
+          </article>
+          <article class="metric">
+            <strong>1</strong>
+            <span>Automated release-management path: Release Please opens semver release PRs from conventional commits since the last release tag.</span>
           </article>
           <article class="metric">
             <strong>0</strong>
@@ -388,11 +393,11 @@
           <div class="canvas-head">
             <div>
               <h2>Current CI flow</h2>
-              <p class="small muted">This diagram reflects the two workflows currently present under <code>.github/workflows</code>.</p>
+              <p class="small muted">This diagram reflects the four workflows currently present under <code>.github/workflows</code>.</p>
             </div>
           </div>
           <div class="canvas-wrap">
-            <canvas id="current-cicd-canvas" width="1200" height="640" aria-label="Current CI pipeline diagram"></canvas>
+            <canvas id="current-cicd-canvas" width="1200" height="760" aria-label="Current CI pipeline diagram"></canvas>
           </div>
         </article>
       </section>
@@ -406,8 +411,10 @@
             <li><strong>Node version:</strong> GitHub Actions uses Node 22 with npm cache enabled.</li>
             <li><strong>Build health:</strong> <code>npm ci</code>, <code>npm run lint</code>, <code>npm test</code>, and <code>npm run build</code>.</li>
             <li><strong>Security workflow:</strong> runs <code>npm run security:audit</code> and <code>npm run security:prod</code>.</li>
+            <li><strong>Commit policy:</strong> Commitlint enforces conventional commits on pull requests and pushes to <code>main</code>.</li>
+            <li><strong>Release policy:</strong> Release Please reads conventional commits since the last release tag and opens the next semantic-version release PR.</li>
             <li><strong>Dependency review:</strong> PR-only dependency review action checks incoming dependency changes.</li>
-            <li><strong>Delivery gap:</strong> releases and AWS deployment are still manual operator work.</li>
+            <li><strong>Delivery gap:</strong> versioning is now automated, but deployment and live verification are still manual operator work.</li>
           </ul>
         </article>
 
@@ -416,9 +423,68 @@
           <h2 style="margin-top: 12px;">Why this is useful but incomplete</h2>
           <ul>
             <li>The repo already blocks obvious regressions before or during merge.</li>
+            <li>Conventional commits now control semantic version calculation instead of relying on manual version edits.</li>
+            <li>Release Please creates an explicit review point for each release bump, which is a good fit before deploy automation exists.</li>
             <li>Security scanning is routine, not optional, which is the right baseline for auth and persistence work.</li>
             <li>The pipeline stops before packaging infrastructure, publishing artifacts, updating Lambda, or verifying the live endpoints.</li>
             <li>That means release confidence still depends on manual discipline outside GitHub Actions.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section two-up">
+        <article class="panel">
+          <span class="badge">Chosen now</span>
+          <h2 style="margin-top: 12px;">Release model in the repo</h2>
+          <ul>
+            <li><strong>Commit source of truth:</strong> conventional commit messages drive semver intent.</li>
+            <li><strong>Merge protection:</strong> Commitlint rejects non-conforming commit history in CI.</li>
+            <li><strong>Version calculation:</strong> Release Please scans merged commits since the last release tag.</li>
+            <li><strong>Version bump shape:</strong> <code>fix</code> bumps patch, <code>feat</code> bumps minor, and breaking changes bump major.</li>
+            <li><strong>Approval point:</strong> Release Please opens a release PR before package version and tags move forward.</li>
+            <li><strong>Runtime surface:</strong> the version in <code>package.json</code> now appears on <code>GET /health</code> and Telegram <code>/about</code>.</li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <h2>Release versus deployment</h2>
+          <ul>
+            <li><strong>Release version:</strong> semantic version and Git tag that describe the codebase state.</li>
+            <li><strong>Deployment state:</strong> which built artifact is actually running in <code>dev</code> or <code>prod</code>.</li>
+            <li><strong>Why split them:</strong> a release can exist before either environment is updated, especially while deploys remain manual.</li>
+            <li><strong>Target guardrail:</strong> once CD exists, promote the same released artifact through environments instead of rebuilding per stage.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section three-up">
+        <article class="card">
+          <h3>Option 1: Release Please PR</h3>
+          <p class="lede">Best fit for the current repo shape, and the option now implemented.</p>
+          <ul>
+            <li>Conventional commits remain mandatory.</li>
+            <li>Release Please opens a reviewable release PR with the next semver bump.</li>
+            <li>Good when you want control over when package version, changelog, and tag are finalized.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Option 2: Semantic Release on main</h3>
+          <p class="lede">Faster and more automatic, but with less human review between merge and release.</p>
+          <ul>
+            <li>Conventional commits still drive version bumps.</li>
+            <li>Release artifacts and tags are created directly after green main builds.</li>
+            <li>Better once deploy automation and environment protections already exist.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Option 3: Release tags plus deploy markers</h3>
+          <p class="lede">Strongest model once dev and prod promotion become first-class pipeline stages.</p>
+          <ul>
+            <li>Release tags still come from conventional commits.</li>
+            <li>Environment-specific deployment markers track what artifact is actually live.</li>
+            <li>Best when you need clear separation between released code and deployed code.</li>
           </ul>
         </article>
       </section>
@@ -475,6 +541,7 @@
           <ul>
             <li><strong>Single-build promotion:</strong> build once, promote the same package to dev and prod.</li>
             <li><strong>Environment isolation:</strong> separate dev and prod secrets, domains, webhook config, and RWGPS callback values.</li>
+            <li><strong>Release-to-runtime traceability:</strong> every deploy should record which released semantic version is now running.</li>
             <li><strong>Health-first release:</strong> every deployment should prove <code>GET /health</code> before promotion completes.</li>
             <li><strong>Webhook verification:</strong> deploy should confirm the configured Telegram webhook path is the namespaced route.</li>
             <li><strong>Rollback path:</strong> the pipeline should support quick rollback to the last known-good Lambda version or stack state.</li>
@@ -489,13 +556,15 @@
             <li>GitHub environment configuration for dev and prod secrets.</li>
             <li>Automated smoke tests that hit live AWS endpoints after deploy.</li>
             <li>A deployment job that updates Telegram webhook registration during environment rollout.</li>
+            <li>A deployment ledger showing which released version is active in dev and prod.</li>
           </ul>
           <pre class="code-block">Current repo automation
-PR / push -> CI checks -> Security checks
+PR -> CI checks -> Security checks -> Commitlint
+main -> Release Please -> reviewable release PR
 
 Target delivery automation
 PR -> required checks
-main -> package artifact -> deploy dev -> smoke test -> approve -> promote prod -> smoke test</pre>
+main -> package artifact for released version -> deploy dev -> smoke test -> approve -> promote prod -> smoke test</pre>
         </article>
       </section>
     </main>
@@ -569,7 +638,7 @@ main -> package artifact -> deploy dev -> smoke test -> approve -> promote prod 
 
       function drawCurrent() {
         const canvas = document.getElementById('current-cicd-canvas');
-        const { ctx, width, height } = fitCanvas(canvas, 1200, 640);
+        const { ctx, width, height } = fitCanvas(canvas, 1200, 760);
         ctx.clearRect(0, 0, width, height);
 
         const green = { fill: 'rgba(31, 107, 82, 0.09)', stroke: 'rgba(31, 107, 82, 0.18)', kicker: '#1f6b52' };
@@ -577,20 +646,27 @@ main -> package artifact -> deploy dev -> smoke test -> approve -> promote prod 
         const neutral = { fill: 'rgba(255,255,255,0.72)', stroke: 'rgba(23,36,31,0.12)', kicker: '#385248' };
 
         drawBox(ctx, { x: 36, y: 76, width: 180, height: 110, title: 'GitHub event', lines: ['pull request', 'push to main'], ...neutral });
-        drawBox(ctx, { x: 280, y: 46, width: 220, height: 150, title: 'CI workflow', lines: ['checkout', 'setup-node 22', 'npm ci', 'lint -> test -> build'], ...green });
-        drawBox(ctx, { x: 280, y: 250, width: 220, height: 170, title: 'Security workflow', lines: ['checkout', 'setup-node 22', 'npm ci', 'audit all deps', 'audit prod deps', 'dependency review on PR'], ...warm });
-        drawBox(ctx, { x: 564, y: 76, width: 220, height: 110, title: 'GitHub checks', lines: ['status checks on PR', 'status checks on main'], ...neutral });
-        drawBox(ctx, { x: 848, y: 76, width: 240, height: 110, title: 'Current endpoint', lines: ['human deploy steps', 'manual AWS release'], ...warm });
+        drawBox(ctx, { x: 280, y: 36, width: 220, height: 132, title: 'CI workflow', lines: ['checkout', 'setup-node 22', 'npm ci', 'lint -> test -> build'], ...green });
+        drawBox(ctx, { x: 280, y: 208, width: 220, height: 150, title: 'Security workflow', lines: ['checkout', 'setup-node 22', 'npm ci', 'audit all deps', 'audit prod deps'], ...warm });
+        drawBox(ctx, { x: 280, y: 396, width: 220, height: 114, title: 'Commitlint workflow', lines: ['checkout', 'npm ci', 'lint commit history'], ...neutral });
+        drawBox(ctx, { x: 570, y: 92, width: 220, height: 110, title: 'GitHub checks', lines: ['PR gates', 'main status'], ...neutral });
+        drawBox(ctx, { x: 570, y: 286, width: 220, height: 112, title: 'Release Please', lines: ['scan commits since tag', 'open release PR'], ...green });
+        drawBox(ctx, { x: 860, y: 92, width: 240, height: 110, title: 'Release output', lines: ['semantic version PR', 'tag after merge'], ...warm });
+        drawBox(ctx, { x: 860, y: 286, width: 240, height: 110, title: 'Current endpoint', lines: ['human deploy steps', 'manual AWS release'], ...warm });
 
-        drawArrow(ctx, 216, 126, 280, 121, 'fan out', '#486057');
-        drawArrow(ctx, 216, 136, 280, 326, '', '#486057');
-        drawArrow(ctx, 500, 121, 564, 121, 'checks', '#1f6b52');
-        drawArrow(ctx, 500, 326, 564, 131, 'security status', '#c96d2d');
-        drawArrow(ctx, 784, 131, 848, 131, 'no auto deploy', '#486057');
+        drawArrow(ctx, 216, 118, 280, 102, 'fan out', '#486057');
+        drawArrow(ctx, 216, 130, 280, 278, '', '#486057');
+        drawArrow(ctx, 216, 142, 280, 450, '', '#486057');
+        drawArrow(ctx, 500, 102, 570, 136, 'checks', '#1f6b52');
+        drawArrow(ctx, 500, 278, 570, 146, 'security status', '#c96d2d');
+        drawArrow(ctx, 500, 450, 570, 156, 'commit policy', '#486057');
+        drawArrow(ctx, 216, 138, 570, 342, 'push to main', '#486057');
+        drawArrow(ctx, 790, 342, 860, 146, 'release PR', '#1f6b52');
+        drawArrow(ctx, 790, 352, 860, 342, 'still no deploy', '#c96d2d');
 
         ctx.fillStyle = '#5b6a63';
         ctx.font = '500 13px "Avenir Next", "Segoe UI", sans-serif';
-        ctx.fillText('There is no package, deploy, smoke test, or promotion job in the repo yet.', 36, height - 36);
+        ctx.fillText('Current state: merges are checked, release versions are proposed automatically, but deploys remain manual.', 36, height - 36);
       }
 
       function drawTarget() {
@@ -605,7 +681,7 @@ main -> package artifact -> deploy dev -> smoke test -> approve -> promote prod 
         drawBox(ctx, { x: 40, y: 88, width: 170, height: 96, title: 'Pull request', lines: ['branch changes', 'review intent'], ...neutral });
         drawBox(ctx, { x: 260, y: 56, width: 210, height: 156, title: 'Required checks', lines: ['lint', 'tests', 'build', 'security scans', 'dependency review'], ...green });
         drawBox(ctx, { x: 520, y: 88, width: 170, height: 96, title: 'Merge to main', lines: ['approved PR', 'green checks'], ...neutral });
-        drawBox(ctx, { x: 740, y: 56, width: 220, height: 156, title: 'Build artifact', lines: ['package Lambda', 'capture infra inputs', 'single versioned artifact'], ...green });
+        drawBox(ctx, { x: 740, y: 56, width: 220, height: 156, title: 'Build artifact', lines: ['package Lambda', 'capture infra inputs', 'single released artifact'], ...green });
         drawBox(ctx, { x: 1000, y: 88, width: 160, height: 96, title: 'Deploy dev', lines: ['API / Lambda', 'dev secrets'], ...warm });
 
         drawBox(ctx, { x: 180, y: 336, width: 220, height: 156, title: 'Dev smoke tests', lines: ['GET /health', 'POST /ask', 'webhook path check'], ...neutral });
