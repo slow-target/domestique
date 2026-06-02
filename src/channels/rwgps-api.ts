@@ -1,4 +1,6 @@
 import { createConsoleLogger, type AppLogger } from '../observability/logger.js';
+import { createAppStateStoreFromEnv } from '../app/file-user-store.js';
+import type { AppStateStore } from '../app/user-store.js';
 import {
   completeRwgpsLink,
   startRwgpsLink,
@@ -10,6 +12,7 @@ import type {
   RwgpsLinkStartApiRequest,
   RwgpsLinkStartApiResponse,
 } from '../generated/domestique-types.js';
+import { sendTelegramMessage } from './telegram.js';
 
 export type {
   RwgpsCallbackApiResponse,
@@ -32,6 +35,8 @@ export interface RwgpsLinkStartApiOptions {
 export interface RwgpsCallbackApiOptions {
   logger?: AppLogger;
   completeLink?: (input: CompleteRwgpsLinkInput) => Promise<RwgpsCallbackApiResponse>;
+  appStateStore?: AppStateStore;
+  sendMessage?: typeof sendTelegramMessage;
   env?: NodeJS.ProcessEnv;
   requestId?: string;
 }
@@ -96,6 +101,14 @@ export async function handleRwgpsCallbackApi(
       rwgpsAccountId: result.rwgpsAccountId,
     });
 
+    await notifyTelegramLinkSuccess(result.userId, {
+      logger,
+      requestId,
+      appStateStore: options?.appStateStore,
+      sendMessage: options?.sendMessage,
+      env: options?.env,
+    });
+
     return {
       userId: result.userId,
       appSessionToken: result.appSessionToken,
@@ -106,5 +119,58 @@ export async function handleRwgpsCallbackApi(
       requestId,
     });
     throw error;
+  }
+}
+
+async function notifyTelegramLinkSuccess(
+  userId: string,
+  options: {
+    logger: AppLogger;
+    requestId?: string;
+    appStateStore?: AppStateStore;
+    sendMessage?: typeof sendTelegramMessage;
+    env?: NodeJS.ProcessEnv;
+  },
+): Promise<void> {
+  const env = options.env ?? process.env;
+  const botToken = env.TELEGRAM_BOT_TOKEN?.trim();
+  if (!botToken) {
+    options.logger.info('rwgps.oauth.telegram_notify_skipped', {
+      requestId: options.requestId,
+      userId,
+      reason: 'missing_bot_token',
+    });
+    return;
+  }
+
+  const appStateStore = options.appStateStore ?? (await createAppStateStoreFromEnv(env));
+  const user = await appStateStore.getUser(userId);
+  const chatId = user?.telegramChatIds.at(-1);
+  if (!chatId) {
+    options.logger.info('rwgps.oauth.telegram_notify_skipped', {
+      requestId: options.requestId,
+      userId,
+      reason: 'missing_chat_id',
+    });
+    return;
+  }
+
+  const sendMessage = options.sendMessage ?? sendTelegramMessage;
+  try {
+    await sendMessage(botToken, {
+      chatId,
+      text: 'RWGPS account linked successfully. You can now run /prepare <route-id-or-url> --start <ISO> --pace <kmh>.',
+    });
+    options.logger.info('rwgps.oauth.telegram_notified', {
+      requestId: options.requestId,
+      userId,
+      chatId,
+    });
+  } catch (error) {
+    options.logger.error('rwgps.oauth.telegram_notify_failed', error, {
+      requestId: options.requestId,
+      userId,
+      chatId,
+    });
   }
 }

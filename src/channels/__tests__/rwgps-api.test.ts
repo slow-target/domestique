@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { InMemoryAppStateStore } from '../../app/user-store.js';
 import { handleRwgpsCallbackApi, handleRwgpsLinkStartApi } from '../rwgps-api.js';
 
 describe('rwgps-api handlers', () => {
@@ -84,5 +85,36 @@ describe('rwgps-api handlers', () => {
     ).rejects.toThrow('code and state are required');
 
     expect(receivedRequestId).toBe('req-callback-err-1');
+  });
+
+  it('sends Telegram confirmation to latest known chat after successful callback', async () => {
+    const appStateStore = new InMemoryAppStateStore();
+    appStateStore.setTelegramChat('user-1', 'chat-older', '2026-07-01T08:00:00Z');
+    appStateStore.setTelegramChat('user-1', 'chat-latest', '2026-07-01T08:01:00Z');
+    const sent: Array<{ token: string; chatId: string; text: string }> = [];
+
+    const result = await handleRwgpsCallbackApi(
+      { code: 'code-1', state: 'state-1' },
+      {
+        completeLink: async () => ({
+          userId: 'user-1',
+          appSessionToken: 'dst.token.sig',
+          rwgpsAccountId: '42',
+        }),
+        appStateStore,
+        env: {
+          TELEGRAM_BOT_TOKEN: 'bot-token-1',
+        },
+        sendMessage: async (token, request) => {
+          sent.push({ token, chatId: request.chatId, text: request.text });
+        },
+      },
+    );
+
+    expect(result.userId).toBe('user-1');
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.token).toBe('bot-token-1');
+    expect(sent[0]?.chatId).toBe('chat-latest');
+    expect(sent[0]?.text).toContain('RWGPS account linked successfully');
   });
 });
