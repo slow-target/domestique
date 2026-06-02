@@ -62,6 +62,7 @@
         "iam:ListAttachedRolePolicies",
         "iam:ListRolePolicies",
         "iam:GetRole",
+        "iam:GetRolePolicy",
         "iam:GetPolicy",
         "iam:GetPolicyVersion"
       ],
@@ -168,6 +169,26 @@
       "Effect": "Allow",
       "Action": [
         "lambda:ListFunctions"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ManageAndVerifyAppStateTables",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:CreateTable",
+        "dynamodb:DescribeTable"
+      ],
+      "Resource": [
+        "arn:aws:dynamodb:eu-west-2:563013134599:table/domestique-state-dev",
+        "arn:aws:dynamodb:eu-west-2:563013134599:table/domestique-state-prod"
+      ]
+    },
+    {
+      "Sid": "ListDynamoTablesForVerification",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:ListTables"
       ],
       "Resource": "*"
     },
