@@ -19,7 +19,7 @@ describe('rwgps-broker', () => {
     expect(parsed.searchParams.get('client_id')).toBe('client-1');
     expect(parsed.searchParams.get('redirect_uri')).toBe('https://example.com/callback');
     expect(parsed.searchParams.get('response_type')).toBe('code');
-    expect(parsed.searchParams.get('scope')).toBe('read');
+    expect(parsed.searchParams.get('scope')).toBeNull();
     expect(parsed.searchParams.get('state')).toBe('state-token');
   });
 

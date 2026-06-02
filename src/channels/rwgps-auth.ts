@@ -45,7 +45,6 @@ export async function startRwgpsLink(
     redirectUri: config.redirectUri,
     stateToken: state.token,
     authorizeUrl: config.authorizeUrl,
-    scope: 'read',
   });
 
   return {

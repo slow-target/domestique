@@ -50,7 +50,9 @@ export function buildRwgpsAuthorizeUrl(input: BuildRwgpsAuthorizeUrlInput): stri
   url.searchParams.set('client_id', input.clientId);
   url.searchParams.set('redirect_uri', input.redirectUri);
   url.searchParams.set('response_type', 'code');
-  url.searchParams.set('scope', input.scope ?? 'read');
+  if (input.scope) {
+    url.searchParams.set('scope', input.scope);
+  }
   url.searchParams.set('state', input.stateToken);
   return url.toString();
 }
