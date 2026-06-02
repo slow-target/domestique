@@ -96,6 +96,15 @@ Order:
 5. `update-function-configuration` with environment variables
 6. `/health` smoke test
 
+`env-check.yml` (manual `workflow_dispatch`) performs environment preflight checks for either `dev` or `prod`:
+
+1. required variables and secrets are present
+2. AWS OIDC role assumption works and Lambda is visible
+3. health endpoint responds with JSON
+4. Telegram token resolves via `getMe`
+5. OpenAI key can list models
+6. RWGPS OAuth authorize/token endpoints are reachable and client credentials are not rejected
+
 ## 7. Security and operations notes
 
 - Prefer GitHub OIDC role assumption over long-lived AWS keys.

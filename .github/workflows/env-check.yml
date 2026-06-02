@@ -1,0 +1,159 @@
+name: Environment Check
+
+"on":
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: GitHub environment to validate
+        required: true
+        default: dev
+        type: choice
+        options:
+          - dev
+          - prod
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  check-environment:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Validate required variables and secrets are set
+        env:
+          AWS_ACCOUNT_ID: ${{ vars.AWS_ACCOUNT_ID }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          AWS_GITHUB_DEPLOY_ROLE_NAME: ${{ vars.AWS_GITHUB_DEPLOY_ROLE_NAME }}
+          LAMBDA_FUNCTION_NAME: ${{ vars.LAMBDA_FUNCTION_NAME }}
+          HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL }}
+          DOMESTIQUE_ENV: ${{ vars.DOMESTIQUE_ENV }}
+          RWGPS_REDIRECT_URI: ${{ vars.RWGPS_REDIRECT_URI }}
+          RWGPS_AUTHORIZE_URL: ${{ vars.RWGPS_AUTHORIZE_URL }}
+          RWGPS_TOKEN_URL: ${{ vars.RWGPS_TOKEN_URL }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          RWGPS_CLIENT_ID: ${{ secrets.RWGPS_CLIENT_ID }}
+          RWGPS_CLIENT_SECRET: ${{ secrets.RWGPS_CLIENT_SECRET }}
+          APP_DATA_ENCRYPTION_KEY: ${{ secrets.APP_DATA_ENCRYPTION_KEY }}
+          APP_SESSION_SECRET: ${{ secrets.APP_SESSION_SECRET }}
+        run: |
+          set -euo pipefail
+
+          required_vars=(
+            AWS_ACCOUNT_ID
+            AWS_REGION
+            AWS_GITHUB_DEPLOY_ROLE_NAME
+            LAMBDA_FUNCTION_NAME
+            HEALTHCHECK_URL
+            DOMESTIQUE_ENV
+            RWGPS_REDIRECT_URI
+          )
+
+          required_secrets=(
+            TELEGRAM_BOT_TOKEN
+            OPENAI_API_KEY
+            RWGPS_CLIENT_ID
+            RWGPS_CLIENT_SECRET
+            APP_DATA_ENCRYPTION_KEY
+            APP_SESSION_SECRET
+          )
+
+          for key in "${required_vars[@]}"; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "Missing required variable: ${key}" >&2
+              exit 1
+            fi
+          done
+
+          for key in "${required_secrets[@]}"; do
+            if [[ -z "${!key:-}" ]]; then
+              echo "Missing required secret: ${key}" >&2
+              exit 1
+            fi
+          done
+
+          if [[ ! "${RWGPS_REDIRECT_URI}" =~ ^https:// ]]; then
+            echo "RWGPS_REDIRECT_URI must be https" >&2
+            exit 1
+          fi
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/${{ vars.AWS_GITHUB_DEPLOY_ROLE_NAME }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Verify AWS identity and Lambda visibility
+        run: |
+          set -euo pipefail
+          aws sts get-caller-identity | jq .
+          aws lambda get-function --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" | jq '.Configuration | {FunctionName, Runtime, LastModified}'
+
+      - name: Verify health endpoint
+        run: |
+          set -euo pipefail
+          curl -fsS "${{ vars.HEALTHCHECK_URL }}" | jq .
+
+      - name: Verify Telegram bot token
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          curl -fsS "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/getMe" | jq -e '.ok == true'
+
+      - name: Verify OpenAI API key
+        env:
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          set -euo pipefail
+          curl -fsS \
+            -H "Authorization: Bearer ${OPENAI_API_KEY}" \
+            https://api.openai.com/v1/models | jq -e '.data | length > 0'
+
+      - name: Verify RWGPS OAuth endpoints and credentials
+        env:
+          RWGPS_CLIENT_ID: ${{ secrets.RWGPS_CLIENT_ID }}
+          RWGPS_CLIENT_SECRET: ${{ secrets.RWGPS_CLIENT_SECRET }}
+          RWGPS_REDIRECT_URI: ${{ vars.RWGPS_REDIRECT_URI }}
+          RWGPS_AUTHORIZE_URL: ${{ vars.RWGPS_AUTHORIZE_URL }}
+          RWGPS_TOKEN_URL: ${{ vars.RWGPS_TOKEN_URL }}
+        run: |
+          set -euo pipefail
+
+          authorize_url="${RWGPS_AUTHORIZE_URL:-https://ridewithgps.com/oauth/authorize}"
+          token_url="${RWGPS_TOKEN_URL:-https://ridewithgps.com/oauth/token}"
+
+          redirect_uri_escaped="$(jq -rn --arg v "${RWGPS_REDIRECT_URI}" '$v|@uri')"
+          auth_probe="${authorize_url}?client_id=${RWGPS_CLIENT_ID}&redirect_uri=${redirect_uri_escaped}&response_type=code&scope=read&state=env-check"
+
+          auth_status="$(curl -sS -o /tmp/rwgps-authorize.html -w '%{http_code}' "${auth_probe}")"
+          if [[ "${auth_status}" != "200" && "${auth_status}" != "302" ]]; then
+            echo "RWGPS authorize endpoint check failed with HTTP ${auth_status}" >&2
+            exit 1
+          fi
+
+          response_file=/tmp/rwgps-token-response.json
+          token_status="$(curl -sS -o "${response_file}" -w '%{http_code}' -X POST "${token_url}" \
+            -H 'content-type: application/x-www-form-urlencoded' \
+            --data "grant_type=authorization_code&code=env-check-invalid-code&client_id=${RWGPS_CLIENT_ID}&client_secret=${RWGPS_CLIENT_SECRET}&redirect_uri=${redirect_uri_escaped}")"
+
+          if [[ "${token_status}" != "400" && "${token_status}" != "401" ]]; then
+            echo "RWGPS token endpoint check failed with unexpected HTTP ${token_status}" >&2
+            cat "${response_file}" >&2
+            exit 1
+          fi
+
+          rwgps_error="$(jq -r '.error // empty' "${response_file}")"
+          if [[ "${rwgps_error}" == "invalid_client" || "${token_status}" == "401" ]]; then
+            echo "RWGPS client credentials were rejected" >&2
+            cat "${response_file}" >&2
+            exit 1
+          fi
+
+          jq -n --arg status "${token_status}" --arg err "${rwgps_error}" '{tokenProbeHttpStatus: $status, rwgpsError: $err}'
