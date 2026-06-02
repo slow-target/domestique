@@ -317,7 +317,7 @@
             <ul class="decision-list">
               <li><strong>Hosting:</strong> AWS Lambda plus API Gateway in <code>eu-west-2</code>.</li>
               <li><strong>LLM:</strong> OpenAI first for delivery, Bedrock as a fallback path once Anthropic authorization is cleared.</li>
-              <li><strong>Primary rider channel:</strong> Telegram with text, voice, and live location via bot display name <code>Crank</code> and username <code>@FullValueBot</code>.</li>
+              <li><strong>Primary rider channel:</strong> Telegram with text, voice, and live location via environment-scoped bot names: dev <code>spoke</code> (<code>@FullValueDevBot</code>) and prod <code>crank</code> (<code>@FullValueBot</code>).</li>
               <li><strong>Webhook style:</strong> bot-specific environment paths under a single API domain.</li>
               <li><strong>Package manager:</strong> <code>npm</code>.</li>
             </ul>
@@ -505,14 +505,17 @@
               <li><strong>Broker core:</strong> implemented authorization URL builder, code exchange, callback handler, and broker-issued app session token minting in the auth module.</li>
               <li><strong>API handlers:</strong> implemented endpoint-ready handlers to start the RWGPS link flow and complete OAuth callbacks.</li>
               <li><strong>Route wiring:</strong> implemented HTTP routing for <code>/ask</code>, <code>/telegram/webhook</code>, <code>/rwgps/link/start</code>, and <code>/rwgps/callback</code>.</li>
+              <li><strong>Inbound URL today:</strong> use <code>/rwgps/callback</code> for OAuth completion; this is the only RWGPS inbound URL required right now.</li>
               <li><strong>RWGPS app registration:</strong> create or update RWGPS API client before Cognito federation work starts.</li>
-              <li><strong>RWGPS required URLs:</strong> configure application URL, webhook URL, and all redirect URIs for every active environment.</li>
-              <li><strong>URL template to fill in:</strong> Dev application URL <code>https://&lt;dev-domain&gt;</code>, dev webhook URL <code>https://&lt;dev-domain&gt;/channels/rwgps/webhook</code>, dev redirect URI <code>https://&lt;dev-cognito-domain&gt;/oauth2/idpresponse</code>; Prod application URL <code>https://&lt;prod-domain&gt;</code>, prod webhook URL <code>https://&lt;prod-domain&gt;/channels/rwgps/webhook</code>, prod redirect URI <code>https://&lt;prod-cognito-domain&gt;/oauth2/idpresponse</code>.</li>
-              <li><strong>Redirect URI alignment:</strong> ensure RWGPS redirect URIs match Cognito hosted UI callback and sign-out endpoints exactly.</li>
+              <li><strong>RWGPS event webhook:</strong> leave unset by default; add only when a notifications ingestion worker is implemented.</li>
+              <li><strong>URL template to fill in:</strong> Dev application URL <code>https://api.problemsolver.co.uk/dev</code>, dev callback URL <code>https://api.problemsolver.co.uk/dev/rwgps/callback</code>; Prod application URL <code>https://api.problemsolver.co.uk/prod</code>, prod callback URL <code>https://api.problemsolver.co.uk/prod/rwgps/callback</code>.</li>
+              <li><strong>Redirect URI alignment:</strong> ensure RWGPS redirect URIs match the Domestique callback endpoints exactly for each environment.</li>
               <li><strong>Cognito user pool:</strong> create the auth boundary.</li>
               <li><strong>Federation:</strong> register RWGPS as an OAuth provider.</li>
               <li><strong>Token flow:</strong> broker RWGPS API access through Cognito.</li>
               <li><strong>API protection:</strong> secure protected endpoints with Cognito authorizers.</li>
+              <li><strong>Default ride context:</strong> after successful linking, resolve and suggest the latest RWGPS route as active ride context.</li>
+              <li><strong>Pre-prepare option:</strong> optionally enqueue context generation for latest or user-selected rides after link completion.</li>
             </ul>
             <div class="testable"><strong>Testable:</strong> authenticate and fetch a private RWGPS route through the brokered token flow.</div>
           </article>
@@ -600,7 +603,8 @@
               <li><strong>Hosting:</strong> AWS Lambda plus API Gateway.</li>
               <li><strong>Model provider strategy:</strong> OpenAI now to unblock delivery; Bedrock Claude path stays in-code as a fallback when account authorization is complete.</li>
               <li><strong>Pace model:</strong> flat speed first, elevation adjustment later.</li>
-              <li><strong>Primary rider channel:</strong> Telegram bot <code>Crank</code> (<code>@FullValueBot</code>).</li>
+              <li><strong>Primary rider channel:</strong> Telegram bot, environment-scoped: dev <code>spoke</code> (<code>@FullValueDevBot</code>), prod <code>crank</code> (<code>@FullValueBot</code>).</li>
+              <li><strong>Telegram identity source:</strong> bot IDs are not hardcoded; runtime resolves identity via Telegram <code>getMe</code> and <code>/about</code> reports the active bot.</li>
               <li><strong>Conversation identity:</strong> Telegram <code>user_id</code> plus <code>chat_id</code> for bot flows; Telegram Login Widget only if a web front-end is added later.</li>
               <li><strong>Persistence model:</strong> user and ride documents for preferences, keys, favorites, rides, and conversation history; stored locally by default, with a DynamoDB adapter available for AWS deployment.</li>
               <li><strong>Persistence runtime:</strong> file-backed local document store by default, with a DynamoDB adapter available behind configuration for AWS deployment.</li>
@@ -609,6 +613,7 @@
               <li><strong>Security and engineering:</strong> run security checks regularly and keep methods small, explicit, and DRY.</li>
               <li><strong>RWGPS auth:</strong> RWGPS is OAuth 2.0 only, so use a thin backend OAuth broker with per-user token storage in DynamoDB and Cognito only for app/session boundaries.</li>
               <li><strong>Auth boundary:</strong> Telegram IDs route messages, while RWGPS and Cognito handle account linking and secrets.</li>
+              <li><strong>RWGPS inbound strategy:</strong> OAuth callback now, RWGPS event webhook later by explicit opt-in when ingestion is implemented.</li>
               <li><strong>Webhook pattern:</strong> bot-specific path by environment under <code>api.problemsolver.co.uk</code>.</li>
               <li><strong>Ride strategy:</strong> set via <code>/ride</code>, allow overrides, expose <code>/list</code> and <code>/ride clear</code>, and expire active context at planned duration + 50%.</li>
               <li><strong>Weather source:</strong> Open-Meteo.</li>
@@ -619,10 +624,10 @@
             <h2>Open questions</h2>
             <ul class="question-list">
               <li><strong>RWGPS OAuth broker details:</strong> mint an app session token after RWGPS login, then keep Telegram plus the broker-issued session token as the app-facing identity boundary.</li>
-              <li><strong>Upcoming ride input:</strong> RWGPS link or GPX file, plus distance, start time, and target pace.</li>
+              <li><strong>Default linked-ride rule:</strong> should latest RWGPS route auto-activate, suggest-with-confirmation, or require explicit <code>/ride set</code>?</li>
               <li><strong>Controls:</strong> are there control cutoffs or only a target average speed?</li>
               <li><strong>Bedrock unblock status:</strong> when will AWS support clear Anthropic FTU authorization for this account or org?</li>
-              <li><strong>Telegram rename execution:</strong> username change requires BotFather; display name can be set via Bot API method <code>setMyName</code>.</li>
+              <li><strong>Telegram bot IDs:</strong> confirm and record numeric bot IDs per environment after first deploy by checking <code>/about</code> output.</li>
             </ul>
           </article>
         </div>
