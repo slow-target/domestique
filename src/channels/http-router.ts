@@ -28,12 +28,23 @@ export interface HttpRouterDependencies {
 
 const JSON_HEADERS = {
   'content-type': 'application/json',
+  'access-control-allow-origin': '*',
+  'access-control-allow-methods': 'GET,POST,OPTIONS',
+  'access-control-allow-headers': 'content-type,authorization,x-correlation-id',
 };
 
 export async function handleHttpRouter(
   request: HttpRouterRequest,
   deps: HttpRouterDependencies,
 ): Promise<HttpRouterResponse> {
+  if (request.method === 'OPTIONS') {
+    return {
+      statusCode: 204,
+      headers: JSON_HEADERS,
+      body: '',
+    };
+  }
+
   try {
     if (request.method === 'POST' && request.path === '/ask') {
       const body = parseJsonBody<AskApiRequest>(request.body);

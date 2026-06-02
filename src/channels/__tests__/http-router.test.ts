@@ -106,5 +106,22 @@ describe('http-router', () => {
     );
 
     expect(response.statusCode).toBe(404);
+    expect(response.headers?.['access-control-allow-origin']).toBe('*');
+  });
+
+  it('handles options preflight requests', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'OPTIONS',
+        path: '/ask',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(204);
+    expect(response.body).toBe('');
+    expect(response.headers?.['access-control-allow-methods']).toContain('OPTIONS');
   });
 });
