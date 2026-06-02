@@ -124,6 +124,7 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 - [x] Persist per-user documents for preferences, RWGPS API keys, favorite locations, rides, and conversation history.
 - [x] File-backed local document store for development, with DynamoDB adapter available behind configuration for AWS deployment.
 - [x] Mint broker-issued app session tokens after RWGPS login.
+- [x] Detect and persist preference hints from user utterances (response style and sticky instruction notes).
 - [ ] Keep one active ride per user for the current product shape, while allowing future expansion later.
 - [ ] Log every utterance and command with request and user correlation IDs.
 - [ ] Log exceptions with clear error messages and stack traces, while redacting secrets and API keys.
