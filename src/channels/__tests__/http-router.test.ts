@@ -18,6 +18,21 @@ describe('http-router', () => {
     expect(response.body).toContain('domestique');
   });
 
+  it('supports head health checks', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'HEAD',
+        path: '/health',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toBe('');
+  });
+
   it('routes /ask requests', async () => {
     const response = await handleHttpRouter(
       {
@@ -180,6 +195,21 @@ describe('http-router', () => {
     expect(response.statusCode).toBe(405);
     expect(response.headers?.allow).toBe('POST,OPTIONS');
     expect(response.body).toContain('method not allowed');
+  });
+
+  it('returns 405 with health allow header when method is invalid', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/health',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(405);
+    expect(response.headers?.allow).toBe('GET,HEAD,OPTIONS');
   });
 
   it('normalizes lowercase request methods', async () => {

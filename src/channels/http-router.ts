@@ -30,7 +30,7 @@ export interface HttpRouterDependencies {
 const JSON_HEADERS = {
   'content-type': 'application/json',
   'access-control-allow-origin': '*',
-  'access-control-allow-methods': 'GET,POST,OPTIONS',
+  'access-control-allow-methods': 'GET,HEAD,POST,OPTIONS',
   'access-control-allow-headers': 'content-type,authorization,x-correlation-id',
 };
 
@@ -156,7 +156,7 @@ function getHeaderValue(
 function getAllowedMethodsForPath(path: string): string[] | undefined {
   switch (path) {
     case '/health':
-      return ['GET'];
+      return ['GET', 'HEAD'];
     case '/ask':
     case '/telegram/webhook':
     case '/rwgps/link/start':
@@ -182,6 +182,14 @@ async function routeKnownRequest(
       },
       responseHeaders,
     );
+  }
+
+  if (method === 'HEAD' && request.path === '/health') {
+    return {
+      statusCode: 200,
+      headers: responseHeaders,
+      body: '',
+    };
   }
 
   if (method === 'POST' && request.path === '/ask') {

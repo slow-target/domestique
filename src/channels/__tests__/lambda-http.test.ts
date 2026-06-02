@@ -20,6 +20,24 @@ describe('lambda-http', () => {
     expect(response.body).toContain('"ok":true');
   });
 
+  it('routes HEAD health requests from API Gateway events', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+    });
+
+    const response = await handler({
+      rawPath: '/health',
+      requestContext: {
+        http: {
+          method: 'HEAD',
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toBe('');
+  });
+
   it('routes ask requests from API Gateway events', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
