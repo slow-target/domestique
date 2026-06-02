@@ -45,6 +45,7 @@ Set these in each GitHub environment.
 - `HEALTHCHECK_URL` (environment-specific URL)
 - `DOMESTIQUE_ENV` (`dev` or `prod`)
 - `DOMESTIQUE_AWS_REGION` (`eu-west-2`)
+- `DOMESTIQUE_LAMBDA_EXECUTION_ROLE_NAME` (optional, defaults to `lambda-cli-role`)
 - `LLM_PROVIDER` (`openai` by default)
 - `OPENAI_MODEL` (for example `gpt-4.1-mini`)
 - `BEDROCK_MODEL_ID` (optional fallback)
@@ -91,10 +92,11 @@ Order:
 
 1. checkout, install, lint, test, build
 2. OIDC role assumption
-3. Lambda package zip creation
-4. `update-function-code`
-5. `update-function-configuration` with environment variables
-6. `/health` smoke test
+3. ensures app-state infrastructure (creates DynamoDB table if missing, updates Lambda execution role inline policy for table access)
+4. Lambda package zip creation
+5. `update-function-code`
+6. `update-function-configuration` with environment variables
+7. `/health` smoke test
 
 Run it from GitHub Actions using `workflow_dispatch` and choose `environment = dev` or `environment = prod`.
 

@@ -29,6 +29,23 @@
         "logs:FilterLogEvents"
       ],
       "Resource": "arn:aws:logs:eu-west-2:563013134599:log-group:/aws/lambda/domestique-prod:*"
+    },
+    {
+      "Sid": "ManageAppStateDynamoTable",
+      "Effect": "Allow",
+      "Action": [
+        "dynamodb:DescribeTable",
+        "dynamodb:CreateTable"
+      ],
+      "Resource": "arn:aws:dynamodb:eu-west-2:563013134599:table/domestique-state-prod"
+    },
+    {
+      "Sid": "ManageLambdaExecutionRoleInlinePolicyForAppState",
+      "Effect": "Allow",
+      "Action": [
+        "iam:PutRolePolicy"
+      ],
+      "Resource": "arn:aws:iam::563013134599:role/lambda-cli-role"
     }
   ]
 }

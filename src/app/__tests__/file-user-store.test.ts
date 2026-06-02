@@ -2,7 +2,7 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { FileAppStateStore } from '../file-user-store.js';
+import { createAppStateStoreFromEnv, FileAppStateStore } from '../file-user-store.js';
 import { createSecretKeyContextFromEnv } from '../../security/secrets.js';
 
 describe('FileAppStateStore', () => {
@@ -65,5 +65,26 @@ describe('FileAppStateStore', () => {
     } finally {
       await rm(dir, { recursive: true, force: true });
     }
+  });
+});
+
+describe('createAppStateStoreFromEnv', () => {
+  it('fails fast in Lambda when no app state backend is configured', async () => {
+    await expect(
+      createAppStateStoreFromEnv({
+        AWS_EXECUTION_ENV: 'AWS_Lambda_nodejs22.x',
+      }),
+    ).rejects.toThrow(
+      'No app state backend configured for Lambda. Set DOMESTIQUE_APP_STATE_TABLE (preferred) or DOMESTIQUE_APP_STATE_FILE.',
+    );
+  });
+
+  it('allows explicit file backend in Lambda when DOMESTIQUE_APP_STATE_FILE is set', async () => {
+    const store = await createAppStateStoreFromEnv({
+      AWS_EXECUTION_ENV: 'AWS_Lambda_nodejs22.x',
+      DOMESTIQUE_APP_STATE_FILE: './tmp/state.json',
+    });
+
+    expect(store).toBeInstanceOf(FileAppStateStore);
   });
 });

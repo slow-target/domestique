@@ -194,12 +194,12 @@ export async function createAppStateStoreFromEnv(env: NodeJS.ProcessEnv = proces
     return new InMemoryAppStateStore();
   }
 
-  const stateFile = env.DOMESTIQUE_APP_STATE_FILE;
+  const stateFile = env.DOMESTIQUE_APP_STATE_FILE?.trim();
   if (stateFile) {
     return new FileAppStateStore(resolve(process.cwd(), stateFile), createSecretKeyContextFromEnv(env));
   }
 
-  const dynamoTable = env.DOMESTIQUE_APP_STATE_TABLE ?? env.APP_STATE_TABLE;
+  const dynamoTable = (env.DOMESTIQUE_APP_STATE_TABLE ?? env.APP_STATE_TABLE)?.trim();
   if (dynamoTable) {
     const { DynamoDbAppStateStore } = await import('./dynamodb-user-store.js');
     return new DynamoDbAppStateStore(dynamoTable, {
@@ -207,5 +207,15 @@ export async function createAppStateStoreFromEnv(env: NodeJS.ProcessEnv = proces
     });
   }
 
+  if (isLambdaRuntime(env)) {
+    throw new Error(
+      'No app state backend configured for Lambda. Set DOMESTIQUE_APP_STATE_TABLE (preferred) or DOMESTIQUE_APP_STATE_FILE.',
+    );
+  }
+
   return new FileAppStateStore();
+}
+
+function isLambdaRuntime(env: NodeJS.ProcessEnv): boolean {
+  return Boolean(env.AWS_EXECUTION_ENV || env.AWS_LAMBDA_FUNCTION_NAME || env.LAMBDA_TASK_ROOT);
 }

@@ -52,6 +52,23 @@ jobs:
           role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/${{ vars.AWS_GITHUB_DEPLOY_ROLE_NAME }}
           aws-region: ${{ vars.AWS_REGION }}
 
+      - name: Ensure app state infrastructure
+        env:
+          DOMESTIQUE_AWS_REGION: ${{ vars.DOMESTIQUE_AWS_REGION }}
+          DOMESTIQUE_APP_STATE_TABLE: ${{ vars.DOMESTIQUE_APP_STATE_TABLE }}
+          DOMESTIQUE_LAMBDA_EXECUTION_ROLE_NAME: ${{ vars.DOMESTIQUE_LAMBDA_EXECUTION_ROLE_NAME }}
+        run: |
+          if [ -z "${DOMESTIQUE_APP_STATE_TABLE}" ]; then
+            echo "DOMESTIQUE_APP_STATE_TABLE is required" >&2
+            exit 1
+          fi
+
+          EXEC_ROLE="${DOMESTIQUE_LAMBDA_EXECUTION_ROLE_NAME:-lambda-cli-role}"
+          scripts/ensure-app-state-infra.sh \
+            --table "${DOMESTIQUE_APP_STATE_TABLE}" \
+            --region "${DOMESTIQUE_AWS_REGION:-eu-west-2}" \
+            --execution-role "${EXEC_ROLE}"
+
       - name: Package Lambda artifact
         run: |
           rm -rf deploy
