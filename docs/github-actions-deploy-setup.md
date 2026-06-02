@@ -14,14 +14,14 @@ Use trust policy template:
 
 - `docs/aws/github-oidc-trust-policy.json`
 
-Use permissions policy template:
+Use permissions policy templates:
 
-- `docs/aws/deploy-role-policy.json`
+- `docs/aws/deploy-role-policy-dev.json`
+- `docs/aws/deploy-role-policy-prod.json`
 
-Replace placeholders:
+Current account-scoped values are already materialized in these files for account `563013134599`.
 
-- `<AWS_ACCOUNT_ID>`
-- `<LAMBDA_FUNCTION_NAME>`
+If your function names differ from the defaults below, edit the Lambda and log group ARNs in the env-specific policy files before creating IAM policy versions.
 
 ## 2. GitHub environment model
 
