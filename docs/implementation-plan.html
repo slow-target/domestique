@@ -454,6 +454,7 @@
             <ul>
               <li><strong>Telegram handling:</strong> text, voice, and live location message support.</li>
               <li><strong>AWS shape:</strong> Lambda handlers plus API Gateway webhook wiring.</li>
+              <li><strong>Lambda adapter:</strong> API Gateway HTTP event adapter routes <code>/ask</code>, Telegram webhook, and RWGPS auth endpoints through a shared router.</li>
               <li><strong>Webhook URLs (locked):</strong> <code>https://api.problemsolver.co.uk/dev/telegram/crank/webhook</code> and <code>https://api.problemsolver.co.uk/prod/telegram/crank/webhook</code>.</li>
               <li><strong>Domain strategy:</strong> use custom domain <code>api.problemsolver.co.uk</code> backed by API Gateway custom domain + TLS certificate.</li>
               <li><strong>Ride context loading:</strong> initialize context on cold start.</li>

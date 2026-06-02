@@ -103,6 +103,10 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 - [ ] `src/channels/telegram.ts` — Telegram Bot API: handle text, voice, and location messages
 - [ ] `src/channels/webhook.ts` — Lambda handler for Telegram webhook
 - [ ] `src/channels/api.ts` — Lambda handler: POST `/ask` (REST API, for testing/future channels)
+- [x] `src/channels/telegram.ts` — Telegram Bot API: handle text, voice, and location messages
+- [x] `src/channels/webhook.ts` — Lambda handler for Telegram webhook
+- [x] `src/channels/api.ts` — Lambda handler: POST `/ask` (REST API, for testing/future channels)
+- [x] `src/channels/lambda-http.ts` — API Gateway/Lambda adapter routing `/ask`, Telegram webhook, and RWGPS auth endpoints
 - [ ] Create Telegram bot via @BotFather, store token in `.env`
 - [ ] AWS CDK or SAM template for Lambda + API Gateway
 - [ ] Register Telegram webhook URL → API Gateway endpoint
@@ -119,7 +123,6 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 ## Stage 7.1 — Multi-User Foundation, Persistence, and Observability
 **Goal:** make bot conversations user-aware, durable, and auditable.
 
-- [ ] Use Telegram `user_id` plus `chat_id` as the identity anchor for bot conversations.
 - [x] Use Telegram `user_id` plus `chat_id` as the identity anchor for bot conversations.
 - [ ] Use Telegram Login Widget only if a future web UI needs sign-in; it is not the auth mechanism for bot messages.
 - [x] Persist per-user documents for preferences, RWGPS API keys, favorite locations, rides, and conversation history.
