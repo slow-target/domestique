@@ -24,7 +24,7 @@ jobs:
             changed_files=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")
           fi
 
-          if echo "$changed_files" | grep -Eq '^(docs/openapi\.yaml|scripts/fix-openapi-zod-output\.mjs|package\.json|package-lock\.json)$'; then
+          if echo "$changed_files" | grep -Eq '^(docs/openapi\.yaml|scripts/generate-openapi-zod\.mjs|package\.json|package-lock\.json)$'; then
             echo "run_openapi_check=true" >> "$GITHUB_OUTPUT"
           else
             echo "run_openapi_check=false" >> "$GITHUB_OUTPUT"

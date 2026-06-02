@@ -19,6 +19,6 @@ export default tseslint.config(
     },
   },
   {
-    ignores: ['dist/', 'node_modules/', 'rides/', 'scripts/'],
+    ignores: ['dist/', 'deploy/', 'node_modules/', 'rides/', 'scripts/'],
   },
 );
