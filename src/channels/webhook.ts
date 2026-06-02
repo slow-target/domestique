@@ -10,7 +10,14 @@ import {
   type RideCommandDependencies,
 } from './ride-session.js';
 import { applyDetectedPreferenceUpdate } from './preferences.js';
-import { normalizeTelegramUpdate, parseRideName, sendTelegramMessage, type TelegramUpdate } from './telegram.js';
+import {
+  getTelegramBotIdentity,
+  normalizeTelegramUpdate,
+  parseRideName,
+  sendTelegramMessage,
+  type TelegramBotIdentity,
+  type TelegramUpdate,
+} from './telegram.js';
 import type { AskRideQuestionInput } from './types.js';
 
 export interface TelegramWebhookDependencies {
@@ -25,6 +32,7 @@ export interface TelegramWebhookDependencies {
     nowIso?: string;
   }) => Promise<string>;
   sendMessage?: typeof sendTelegramMessage;
+  getBotIdentity?: (token: string) => Promise<TelegramBotIdentity | undefined>;
   rideCommands?: RideCommandDependencies;
   appStateStore?: AppStateStore;
   logger?: AppLogger;
@@ -69,28 +77,16 @@ export async function handleTelegramWebhook(
       timestampIso: normalized.timestampIso,
     });
 
-    if (normalized.text) {
-      const preferenceUpdate = await applyDetectedPreferenceUpdate(
-        appStateStore,
+    if (
+      await handleEarlyTelegramUpdate(
+        normalized,
         actorId,
-        normalized.text,
-        normalized.timestampIso,
-      );
-      if (preferenceUpdate) {
-        logger.info('telegram.preference.updated', {
-          actorId,
-          responseStyle: preferenceUpdate.responseStyle,
-          hasInstructionNote: Boolean(preferenceUpdate.instructionNote),
-        });
-      }
-    }
-
-    if (!normalized.text) {
-      logger.info('telegram.update.no_text', { actorId, chatId: normalized.chatId });
-      await sendMessage(deps.botToken, {
-        chatId: normalized.chatId,
-        text: 'I received your update but no text was included yet.',
-      });
+        appStateStore,
+        logger,
+        sendMessage,
+        deps.botToken,
+      )
+    ) {
       return;
     }
 
@@ -99,10 +95,11 @@ export async function handleTelegramWebhook(
       listRides: deps.rideCommands?.listRides,
       prepareRide: deps.rideCommands?.prepareRide,
     };
+    const text = getRequiredTelegramText(normalized);
 
     const rideCommand = await handleRideCommand(
       actorId,
-      normalized.text,
+      text,
       normalized.timestampIso,
       rideCommandDeps,
     );
@@ -124,27 +121,15 @@ export async function handleTelegramWebhook(
     }
 
     const activeRide = rideCommandDeps.sessionStore?.get(actorId, normalized.timestampIso);
-    if (isAboutCommand(normalized.text)) {
-      const aboutText = buildAboutReply(normalized.timestampIso, activeRide, deps.defaultRideName);
-      await appStateStore.recordUtterance({
-        actorId,
-        channel: 'telegram',
-        chatId: normalized.chatId,
-        direction: 'outbound',
-        text: aboutText,
-        rideName: activeRide?.rideName,
-        timestampIso: normalized.timestampIso,
-      });
-      await sendMessage(deps.botToken, {
-        chatId: normalized.chatId,
-        text: aboutText,
-      });
+    if (
+      await handleAboutCommand(normalized, actorId, activeRide, appStateStore, sendMessage, deps)
+    ) {
       return;
     }
 
-    const rideName = parseRideName(normalized.text) ?? activeRide?.rideName ?? deps.defaultRideName;
+    const rideName = parseRideName(text) ?? activeRide?.rideName ?? deps.defaultRideName;
 
-    if (!rideName && isRideUpdateIntent(normalized.text)) {
+    if (!rideName && isRideUpdateIntent(text)) {
       logger.info('telegram.update.rejected_no_ride', { actorId, chatId: normalized.chatId });
       await sendMessage(deps.botToken, {
         chatId: normalized.chatId,
@@ -158,7 +143,7 @@ export async function handleTelegramWebhook(
       if (readOnly) {
         const answer = await readOnly({
           userId: actorId,
-          text: normalized.text,
+          text,
           lat: normalized.lat,
           lon: normalized.lon,
           nowIso: normalized.timestampIso,
@@ -209,7 +194,7 @@ export async function handleTelegramWebhook(
     const answer = await ask({
       userId: actorId,
       rideName,
-      text: normalized.text,
+      text,
       lat,
       lon,
       nowIso: normalized.timestampIso,
@@ -247,16 +232,76 @@ function isRideUpdateIntent(text: string): boolean {
   return /(add cue|cue|hazard|route update|recce note|note this)/i.test(text);
 }
 
+function getRequiredTelegramText(
+  normalized: NonNullable<ReturnType<typeof normalizeTelegramUpdate>>,
+): string {
+  if (!normalized.text) {
+    throw new Error('telegram text is required after early handling');
+  }
+
+  return normalized.text;
+}
+
 function isAboutCommand(text: string): boolean {
   return /^\/about(?:@\w+)?\b/i.test(text.trim());
 }
 
-function buildAboutReply(
+async function handleTextlessUpdate(
+  normalized: NonNullable<ReturnType<typeof normalizeTelegramUpdate>>,
+  actorId: string,
+  logger: AppLogger,
+  sendMessage: typeof sendTelegramMessage,
+  botToken: string,
+): Promise<boolean> {
+  if (normalized.text) {
+    return false;
+  }
+
+  logger.info('telegram.update.no_text', { actorId, chatId: normalized.chatId });
+  await sendMessage(botToken, {
+    chatId: normalized.chatId,
+    text: 'I received your update but no text was included yet.',
+  });
+
+  return true;
+}
+
+async function handleEarlyTelegramUpdate(
+  normalized: NonNullable<ReturnType<typeof normalizeTelegramUpdate>>,
+  actorId: string,
+  appStateStore: AppStateStore,
+  logger: AppLogger,
+  sendMessage: typeof sendTelegramMessage,
+  botToken: string,
+): Promise<boolean> {
+  if (normalized.text) {
+    const preferenceUpdate = await applyDetectedPreferenceUpdate(
+      appStateStore,
+      actorId,
+      normalized.text,
+      normalized.timestampIso,
+    );
+    if (preferenceUpdate) {
+      logger.info('telegram.preference.updated', {
+        actorId,
+        responseStyle: preferenceUpdate.responseStyle,
+        hasInstructionNote: Boolean(preferenceUpdate.instructionNote),
+      });
+    }
+  }
+
+  return handleTextlessUpdate(normalized, actorId, logger, sendMessage, botToken);
+}
+
+async function buildAboutReply(
+  botToken: string,
   nowIso: string,
   activeRide: ActiveRideSession | undefined,
   defaultRideName: string | undefined,
-): string {
+  getBotIdentity: (token: string) => Promise<TelegramBotIdentity | undefined>,
+): Promise<string> {
   const appStatus = getAppStatus();
+  const botIdentity = await getBotIdentity(botToken).catch(() => undefined);
   const rideSummary = activeRide
     ? [
         `Ride context: ${activeRide.rideName}`,
@@ -267,9 +312,12 @@ function buildAboutReply(
         `Active until: ${activeRide.activeUntilIso}`,
       ]
     : [
-        `Ride context: ${defaultRideName ? `default ${defaultRideName}` : 'none active'}`,
+        `Ride context: ${formatDefaultRideContext(defaultRideName)}`,
         'Ride status: no active ride session',
       ];
+  const botSummary = botIdentity
+    ? [`Bot: ${formatBotIdentity(botIdentity)}`]
+    : ['Bot: unavailable'];
 
   return [
     `${appStatus.service}`,
@@ -277,8 +325,61 @@ function buildAboutReply(
     `Version: ${appStatus.version}`,
     `Environment: ${appStatus.environment}`,
     `Time: ${nowIso}`,
+    ...botSummary,
     ...rideSummary,
   ].join('\n');
+}
+
+async function handleAboutCommand(
+  normalized: NonNullable<ReturnType<typeof normalizeTelegramUpdate>>,
+  actorId: string,
+  activeRide: ActiveRideSession | undefined,
+  appStateStore: AppStateStore,
+  sendMessage: typeof sendTelegramMessage,
+  deps: TelegramWebhookDependencies,
+): Promise<boolean> {
+  if (!isAboutCommand(normalized.text ?? '')) {
+    return false;
+  }
+
+  const aboutText = await buildAboutReply(
+    deps.botToken,
+    normalized.timestampIso,
+    activeRide,
+    deps.defaultRideName,
+    deps.getBotIdentity ?? getTelegramBotIdentity,
+  );
+
+  await appStateStore.recordUtterance({
+    actorId,
+    channel: 'telegram',
+    chatId: normalized.chatId,
+    direction: 'outbound',
+    text: aboutText,
+    rideName: activeRide?.rideName,
+    timestampIso: normalized.timestampIso,
+  });
+
+  await sendMessage(deps.botToken, {
+    chatId: normalized.chatId,
+    text: aboutText,
+  });
+
+  return true;
+}
+
+function formatDefaultRideContext(defaultRideName: string | undefined): string {
+  if (!defaultRideName) {
+    return 'none active';
+  }
+
+  return `default ${defaultRideName}`;
+}
+
+function formatBotIdentity(botIdentity: TelegramBotIdentity): string {
+  return botIdentity.username
+    ? `${botIdentity.displayName} (@${botIdentity.username.replace(/^@/, '')})`
+    : botIdentity.displayName;
 }
 
 async function defaultAsk(input: AskRideQuestionInput): Promise<string> {

@@ -9,6 +9,7 @@ export default tseslint.config(
       parserOptions: {
         projectService: {
           allowDefaultProject: [
+            'commitlint.config.cjs',
             'eslint.config.js',
             'vitest.config.ts',
           ],

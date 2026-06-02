@@ -1,5 +1,11 @@
 import type { NormalizedChannelMessage, TelegramSendMessageRequest } from './types.js';
 
+export interface TelegramBotIdentity {
+  id: string;
+  displayName: string;
+  username?: string;
+}
+
 interface TelegramUser {
   id: number;
 }
@@ -41,6 +47,8 @@ export interface TelegramUpdate {
   edited_message?: TelegramMessage;
   callback_query?: TelegramCallbackQuery;
 }
+
+const botIdentityCache = new Map<string, Promise<TelegramBotIdentity | undefined>>();
 
 export function normalizeTelegramUpdate(update: TelegramUpdate): NormalizedChannelMessage | null {
   const message = update.message ?? update.edited_message;
@@ -100,4 +108,56 @@ export async function sendTelegramMessage(
   if (!response.ok) {
     throw new Error(`Telegram sendMessage failed with status ${response.status}`);
   }
+}
+
+export async function getTelegramBotIdentity(
+  token: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<TelegramBotIdentity | undefined> {
+  const cached = botIdentityCache.get(token);
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  const pending = fetchTelegramBotIdentity(token, fetchImpl);
+  botIdentityCache.set(token, pending);
+
+  try {
+    return await pending;
+  } catch (error) {
+    botIdentityCache.delete(token);
+    throw error;
+  }
+}
+
+async function fetchTelegramBotIdentity(
+  token: string,
+  fetchImpl: typeof fetch,
+): Promise<TelegramBotIdentity | undefined> {
+  const response = await fetchImpl(`https://api.telegram.org/bot${token}/getMe`);
+  if (!response.ok) {
+    throw new Error(`Telegram getMe failed with status ${response.status}`);
+  }
+
+  const payload = (await response.json()) as unknown;
+  if (!isRecord(payload) || payload.ok !== true || !isRecord(payload.result)) {
+    return undefined;
+  }
+
+  const id = payload.result.id;
+  const firstName = payload.result.first_name;
+  const username = payload.result.username;
+  if (typeof id !== 'number' || typeof firstName !== 'string') {
+    return undefined;
+  }
+
+  return {
+    id: String(id),
+    displayName: firstName,
+    username: typeof username === 'string' ? username : undefined,
+  };
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

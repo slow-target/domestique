@@ -150,6 +150,11 @@ describe('handleTelegramWebhook', () => {
       },
       {
         botToken: 'token',
+        getBotIdentity: async () => ({
+          id: '999',
+          displayName: 'Crank',
+          username: 'FullValueBot',
+        }),
         rideCommands: {
           sessionStore,
         },
@@ -163,6 +168,7 @@ describe('handleTelegramWebhook', () => {
     expect(sent[0]?.text).toContain('Health: ok');
     expect(sent[0]?.text).toContain('Version: 0.1.0');
     expect(sent[0]?.text).toContain('Environment: test');
+    expect(sent[0]?.text).toContain('Bot: Crank (@FullValueBot)');
     expect(sent[0]?.text).toContain('Ride context: club-100k');
     expect(sent[0]?.text).toContain('Ride start: 2026-07-01T08:00:00Z');
     expect(sent[0]?.text).toContain('Target pace: 25 km/h');
