@@ -178,7 +178,9 @@ async function routeKnownRequest(
   deps: HttpRouterDependencies,
   responseHeaders: Record<string, string>,
 ): Promise<HttpRouterResponse | undefined> {
-  const requestId = request.headers?.['x-correlation-id'] ?? request.headers?.['x-request-id'];
+  const requestId =
+    getHeaderValue(request.headers, 'x-correlation-id') ??
+    getHeaderValue(request.headers, 'x-request-id');
 
   if (method === 'GET' && request.path === '/health') {
     return ok(

@@ -198,6 +198,37 @@ describe('http-router', () => {
     expect(response.headers?.['x-request-id']).toBe('corr-123');
   });
 
+  it('forwards mixed-case request-id headers to downstream handlers', async () => {
+    let observedRequestId: string | undefined;
+
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/rwgps/link/start',
+        headers: {
+          'X-Request-Id': 'req-456',
+        },
+        body: {
+          userId: 'user-1',
+        },
+      },
+      {
+        botToken: 'token',
+        startRwgpsLinkApi: async (_body, options) => {
+          observedRequestId = options?.requestId;
+          return {
+            authorizeUrl: 'https://example.test/auth',
+            state: 'state-1',
+          };
+        },
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers?.['x-request-id']).toBe('req-456');
+    expect(observedRequestId).toBe('req-456');
+  });
+
   it('returns 405 with allow header for known route with wrong method', async () => {
     const response = await handleHttpRouter(
       {
