@@ -38,10 +38,12 @@ export async function handleHttpRouter(
   request: HttpRouterRequest,
   deps: HttpRouterDependencies,
 ): Promise<HttpRouterResponse> {
+  const responseHeaders = buildResponseHeaders(request.headers);
+
   if (request.method === 'OPTIONS') {
     return {
       statusCode: 204,
-      headers: JSON_HEADERS,
+      headers: responseHeaders,
       body: '',
     };
   }
@@ -57,7 +59,7 @@ export async function handleHttpRouter(
           requestId,
         },
       );
-      return ok(result);
+      return ok(result, responseHeaders);
     }
 
     if (request.method === 'POST' && request.path === '/telegram/webhook') {
@@ -68,7 +70,7 @@ export async function handleHttpRouter(
         askReadOnlyQuestion: deps.askReadOnlyQuestion,
         sendMessage: deps.sendMessage,
       });
-      return ok({ ok: true });
+      return ok({ ok: true }, responseHeaders);
     }
 
     if (request.method === 'POST' && request.path === '/rwgps/link/start') {
@@ -77,7 +79,7 @@ export async function handleHttpRouter(
       const result = await startRwgpsLinkApi({
         userId: body.userId,
       });
-      return ok(result);
+      return ok(result, responseHeaders);
     }
 
     if (request.method === 'GET' && request.path === '/rwgps/callback') {
@@ -89,18 +91,18 @@ export async function handleHttpRouter(
         code: code ?? '',
         state: state ?? '',
       });
-      return ok(result);
+      return ok(result, responseHeaders);
     }
 
     return {
       statusCode: 404,
-      headers: JSON_HEADERS,
+      headers: responseHeaders,
       body: JSON.stringify({ error: 'not found' }),
     };
   } catch (error) {
     return {
       statusCode: 400,
-      headers: JSON_HEADERS,
+      headers: responseHeaders,
       body: JSON.stringify({
         error: error instanceof Error ? error.message : 'request failed',
       }),
@@ -138,10 +140,42 @@ function parseJsonBody<T>(value: unknown): T {
   return value as T;
 }
 
-function ok(payload: unknown): HttpRouterResponse {
+function ok(payload: unknown, headers: Record<string, string>): HttpRouterResponse {
   return {
     statusCode: 200,
-    headers: JSON_HEADERS,
+    headers,
     body: JSON.stringify(payload),
   };
+}
+
+function buildResponseHeaders(
+  headers: Record<string, string | undefined> | undefined,
+): Record<string, string> {
+  const requestId = getHeaderValue(headers, 'x-correlation-id') ?? getHeaderValue(headers, 'x-request-id');
+  if (!requestId) {
+    return JSON_HEADERS;
+  }
+
+  return {
+    ...JSON_HEADERS,
+    'x-request-id': requestId,
+  };
+}
+
+function getHeaderValue(
+  headers: Record<string, string | undefined> | undefined,
+  name: string,
+): string | undefined {
+  if (!headers) {
+    return undefined;
+  }
+
+  const lowerName = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers)) {
+    if (key.toLowerCase() === lowerName) {
+      return value;
+    }
+  }
+
+  return undefined;
 }

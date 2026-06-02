@@ -11,6 +11,7 @@ export interface ApiGatewayHttpEvent {
   body?: string | null;
   isBase64Encoded?: boolean;
   headers?: Record<string, string | undefined> | null;
+  multiValueHeaders?: Record<string, string[] | undefined> | null;
   queryStringParameters?: Record<string, string | undefined> | null;
   requestContext?: {
     stage?: string;
@@ -174,7 +175,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function normalizeHeaders(event: ApiGatewayHttpEvent): Record<string, string | undefined> | undefined {
   const sourceHeaders = event.headers ?? {};
+  const sourceMultiValueHeaders = event.multiValueHeaders ?? {};
   const normalized: Record<string, string | undefined> = {};
+
+  for (const [key, value] of Object.entries(sourceMultiValueHeaders)) {
+    normalized[key.toLowerCase()] = value?.[0];
+  }
 
   for (const [key, value] of Object.entries(sourceHeaders)) {
     normalized[key.toLowerCase()] = value;

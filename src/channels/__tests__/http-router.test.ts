@@ -124,4 +124,29 @@ describe('http-router', () => {
     expect(response.body).toBe('');
     expect(response.headers?.['access-control-allow-methods']).toContain('OPTIONS');
   });
+
+  it('echoes x-correlation-id as x-request-id response header', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/ask',
+        headers: {
+          'x-correlation-id': 'corr-123',
+        },
+        body: {
+          ride: 'club-100k',
+          text: 'how am i doing?',
+          lat: 51.3,
+          lon: -2.7,
+        },
+      },
+      {
+        botToken: 'token',
+        askRideQuestion: async () => 'ok',
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers?.['x-request-id']).toBe('corr-123');
+  });
 });

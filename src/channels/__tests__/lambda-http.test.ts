@@ -214,4 +214,28 @@ describe('lambda-http', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('v1-ok');
   });
+
+  it('supports correlation headers from multiValueHeaders', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+      askRideQuestion: async () => 'mvh-ok',
+    });
+
+    const response = await handler({
+      path: '/ask',
+      httpMethod: 'POST',
+      multiValueHeaders: {
+        'x-correlation-id': ['corr-mvh-1'],
+      },
+      body: JSON.stringify({
+        ride: 'club-100k',
+        text: 'multi value headers?',
+        lat: 51.3,
+        lon: -2.7,
+      }),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers?.['x-request-id']).toBe('corr-mvh-1');
+  });
 });
