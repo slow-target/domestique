@@ -137,6 +137,7 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 ## Stage 8 — RWGPS OAuth + Cognito (Auth)
 **Goal:** Federated auth so future users can link their own RWGPS accounts.
 
+- [x] Implement RWGPS OAuth broker core (authorization URL builder, code exchange, callback handler, and broker-issued app session token minting).
 - [ ] Create Cognito User Pool
 - [ ] Register RWGPS as an OAuth identity provider in Cognito
 - [ ] Token exchange: Cognito ID token → access RWGPS API on behalf of user
