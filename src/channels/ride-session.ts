@@ -15,7 +15,7 @@ export interface RidePreparationInput {
   paceKmh: number;
 }
 
-export interface RidePreparationResult extends ActiveRideSession {}
+export type RidePreparationResult = ActiveRideSession;
 
 interface PendingRideSetup {
   rideName: string;

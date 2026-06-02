@@ -12,7 +12,11 @@ export class BedrockClient implements LlmClient {
     this.model = options.modelId;
   }
 
-  public async chat(_request: AgentRequest): Promise<AgentResponse> {
+  public async chat(
+    // Bedrock is temporarily disabled; the request is intentionally unused here.
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    request: AgentRequest,
+  ): Promise<AgentResponse> {
     throw new Error(
       'Bedrock provider is configured but currently unavailable. Set LLM_PROVIDER=openai until AWS Bedrock Anthropic authorization is resolved.',
     );

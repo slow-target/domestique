@@ -24,49 +24,57 @@ export async function handleAskApi(
     logger?: AppLogger;
   },
 ): Promise<AskApiResponse> {
-  if (!body.ride || !body.text) {
-    throw new Error('ride and text are required');
-  }
-
-  if (!Number.isFinite(body.lat) || !Number.isFinite(body.lon)) {
-    throw new TypeError('lat and lon must be finite numbers');
-  }
-
   const logger = options?.logger ?? createConsoleLogger();
-  const appStateStore = options?.appStateStore ?? (await createAppStateStoreFromEnv());
+  try {
+    if (!body.ride || !body.text) {
+      throw new Error('ride and text are required');
+    }
 
-  logger.info('api.ask.received', {
-    userId: body.userId,
-    ride: body.ride,
-    text: body.text,
-  });
+    if (!Number.isFinite(body.lat) || !Number.isFinite(body.lon)) {
+      throw new TypeError('lat and lon must be finite numbers');
+    }
 
-  await appStateStore.recordUtterance({
-    actorId: body.userId ?? body.ride,
-    channel: 'api',
-    direction: 'inbound',
-    text: body.text,
-    rideName: body.ride,
-    timestampIso: body.nowIso ?? new Date().toISOString(),
-  });
+    const appStateStore = options?.appStateStore ?? (await createAppStateStoreFromEnv());
 
-  const answer = await askRideQuestion({
-    userId: body.userId,
-    rideName: body.ride,
-    text: body.text,
-    lat: body.lat,
-    lon: body.lon,
-    nowIso: body.nowIso,
-  });
+    logger.info('api.ask.received', {
+      userId: body.userId,
+      ride: body.ride,
+      text: body.text,
+    });
 
-  await appStateStore.recordUtterance({
-    actorId: body.userId ?? body.ride,
-    channel: 'api',
-    direction: 'outbound',
-    text: answer,
-    rideName: body.ride,
-    timestampIso: body.nowIso ?? new Date().toISOString(),
-  });
+    await appStateStore.recordUtterance({
+      actorId: body.userId ?? body.ride,
+      channel: 'api',
+      direction: 'inbound',
+      text: body.text,
+      rideName: body.ride,
+      timestampIso: body.nowIso ?? new Date().toISOString(),
+    });
 
-  return { answer };
+    const answer = await askRideQuestion({
+      userId: body.userId,
+      rideName: body.ride,
+      text: body.text,
+      lat: body.lat,
+      lon: body.lon,
+      nowIso: body.nowIso,
+    });
+
+    await appStateStore.recordUtterance({
+      actorId: body.userId ?? body.ride,
+      channel: 'api',
+      direction: 'outbound',
+      text: answer,
+      rideName: body.ride,
+      timestampIso: body.nowIso ?? new Date().toISOString(),
+    });
+
+    return { answer };
+  } catch (error) {
+    logger.error('api.ask.failed', error, {
+      userId: body.userId,
+      ride: body.ride,
+    });
+    throw error;
+  }
 }

@@ -35,162 +35,175 @@ export async function handleTelegramWebhook(
   update: TelegramUpdate,
   deps: TelegramWebhookDependencies,
 ): Promise<void> {
+  const logger = deps.logger ?? defaultLogger;
   const normalized = normalizeTelegramUpdate(update);
   if (!normalized) {
     return;
   }
 
-  const logger = deps.logger ?? defaultLogger;
-  const appStateStore = deps.appStateStore ?? (await defaultAppStateStorePromise);
   const sendMessage = deps.sendMessage ?? sendTelegramMessage;
-  const actorId = normalized.userId ?? normalized.chatId;
+  try {
+    const appStateStore = deps.appStateStore ?? (await defaultAppStateStorePromise);
+    const actorId = normalized.userId ?? normalized.chatId;
 
-  await appStateStore.setTelegramChat(actorId, normalized.chatId, normalized.timestampIso);
+    await appStateStore.setTelegramChat(actorId, normalized.chatId, normalized.timestampIso);
 
-  logger.info('telegram.update.received', {
-    actorId,
-    chatId: normalized.chatId,
-    source: normalized.source,
-    hasText: Boolean(normalized.text),
-    hasLocation: Number.isFinite(normalized.lat) && Number.isFinite(normalized.lon),
-  });
-
-  await appStateStore.recordUtterance({
-    actorId,
-    channel: 'telegram',
-    chatId: normalized.chatId,
-    direction: 'inbound',
-    text: normalized.text,
-    rideName: normalized.rideName,
-    timestampIso: normalized.timestampIso,
-  });
-
-  if (!normalized.text) {
-    logger.info('telegram.update.no_text', { actorId, chatId: normalized.chatId });
-    await sendMessage(deps.botToken, {
+    logger.info('telegram.update.received', {
+      actorId,
       chatId: normalized.chatId,
-      text: 'I received your update but no text was included yet.',
+      source: normalized.source,
+      hasText: Boolean(normalized.text),
+      hasLocation: Number.isFinite(normalized.lat) && Number.isFinite(normalized.lon),
     });
-    return;
-  }
 
-  const rideCommandDeps: RideCommandDependencies = {
-    sessionStore: deps.rideCommands?.sessionStore ?? defaultSessionStore,
-    listRides: deps.rideCommands?.listRides,
-    prepareRide: deps.rideCommands?.prepareRide,
-  };
-
-  const rideCommand = await handleRideCommand(
-    actorId,
-    normalized.text,
-    normalized.timestampIso,
-    rideCommandDeps,
-  );
-  if (rideCommand.handled) {
     await appStateStore.recordUtterance({
       actorId,
       channel: 'telegram',
       chatId: normalized.chatId,
-      direction: 'outbound',
-      text: rideCommand.replyText,
+      direction: 'inbound',
+      text: normalized.text,
       rideName: normalized.rideName,
       timestampIso: normalized.timestampIso,
     });
-    await sendMessage(deps.botToken, {
-      chatId: normalized.chatId,
-      text: rideCommand.replyText ?? 'Done.',
-    });
-    return;
-  }
 
-  const activeRide = rideCommandDeps.sessionStore?.get(actorId, normalized.timestampIso);
-  const rideName = parseRideName(normalized.text) ?? activeRide?.rideName ?? deps.defaultRideName;
-
-  if (!rideName && isRideUpdateIntent(normalized.text)) {
-    logger.info('telegram.update.rejected_no_ride', { actorId, chatId: normalized.chatId });
-    await sendMessage(deps.botToken, {
-      chatId: normalized.chatId,
-      text: 'I have no ride currently in my context. Use /ride <name> --start <ISO> --pace <kmh> first.',
-    });
-    return;
-  }
-
-  if (!rideName) {
-    const readOnly = deps.askReadOnlyQuestion;
-    if (readOnly) {
-      const answer = await readOnly({
-        userId: actorId,
-        text: normalized.text,
-        lat: normalized.lat,
-        lon: normalized.lon,
-        nowIso: normalized.timestampIso,
+    if (!normalized.text) {
+      logger.info('telegram.update.no_text', { actorId, chatId: normalized.chatId });
+      await sendMessage(deps.botToken, {
+        chatId: normalized.chatId,
+        text: 'I received your update but no text was included yet.',
       });
+      return;
+    }
+
+    const rideCommandDeps: RideCommandDependencies = {
+      sessionStore: deps.rideCommands?.sessionStore ?? defaultSessionStore,
+      listRides: deps.rideCommands?.listRides,
+      prepareRide: deps.rideCommands?.prepareRide,
+    };
+
+    const rideCommand = await handleRideCommand(
+      actorId,
+      normalized.text,
+      normalized.timestampIso,
+      rideCommandDeps,
+    );
+    if (rideCommand.handled) {
       await appStateStore.recordUtterance({
         actorId,
         channel: 'telegram',
         chatId: normalized.chatId,
         direction: 'outbound',
-        text: answer,
+        text: rideCommand.replyText,
         rideName: normalized.rideName,
         timestampIso: normalized.timestampIso,
       });
       await sendMessage(deps.botToken, {
         chatId: normalized.chatId,
-        text: answer,
+        text: rideCommand.replyText ?? 'Done.',
       });
       return;
     }
 
+    const activeRide = rideCommandDeps.sessionStore?.get(actorId, normalized.timestampIso);
+    const rideName = parseRideName(normalized.text) ?? activeRide?.rideName ?? deps.defaultRideName;
+
+    if (!rideName && isRideUpdateIntent(normalized.text)) {
+      logger.info('telegram.update.rejected_no_ride', { actorId, chatId: normalized.chatId });
+      await sendMessage(deps.botToken, {
+        chatId: normalized.chatId,
+        text: 'I have no ride currently in my context. Use /ride <name> --start <ISO> --pace <kmh> first.',
+      });
+      return;
+    }
+
+    if (!rideName) {
+      const readOnly = deps.askReadOnlyQuestion;
+      if (readOnly) {
+        const answer = await readOnly({
+          userId: actorId,
+          text: normalized.text,
+          lat: normalized.lat,
+          lon: normalized.lon,
+          nowIso: normalized.timestampIso,
+        });
+        await appStateStore.recordUtterance({
+          actorId,
+          channel: 'telegram',
+          chatId: normalized.chatId,
+          direction: 'outbound',
+          text: answer,
+          rideName: normalized.rideName,
+          timestampIso: normalized.timestampIso,
+        });
+        await sendMessage(deps.botToken, {
+          chatId: normalized.chatId,
+          text: answer,
+        });
+        return;
+      }
+
+      await sendMessage(deps.botToken, {
+        chatId: normalized.chatId,
+        text: 'No active ride context. I can answer general questions, but route-aware guidance needs /ride.',
+      });
+      return;
+    }
+
+    if (!Number.isFinite(normalized.lat) || !Number.isFinite(normalized.lon)) {
+      logger.info('telegram.update.needs_location', { actorId, chatId: normalized.chatId, rideName });
+      await sendMessage(deps.botToken, {
+        chatId: normalized.chatId,
+        text: 'Please share your location so I can answer route-aware questions.',
+      });
+      return;
+    }
+
+    const lat = normalized.lat;
+    const lon = normalized.lon;
+    if (lat === undefined || lon === undefined) {
+      await sendMessage(deps.botToken, {
+        chatId: normalized.chatId,
+        text: 'Please share your location so I can answer route-aware questions.',
+      });
+      return;
+    }
+
+    const ask = deps.askRideQuestion ?? defaultAsk;
+    const answer = await ask({
+      userId: actorId,
+      rideName,
+      text: normalized.text,
+      lat,
+      lon,
+      nowIso: normalized.timestampIso,
+    });
+
+    await appStateStore.recordUtterance({
+      actorId,
+      channel: 'telegram',
+      chatId: normalized.chatId,
+      direction: 'outbound',
+      text: answer,
+      rideName,
+      timestampIso: normalized.timestampIso,
+    });
+
     await sendMessage(deps.botToken, {
       chatId: normalized.chatId,
-      text: 'No active ride context. I can answer general questions, but route-aware guidance needs /ride.',
+      text: answer,
     });
-    return;
-  }
+  } catch (error) {
+    logger.error('telegram.update.failed', error, {
+      chatId: normalized.chatId,
+      userId: normalized.userId,
+      source: normalized.source,
+    });
 
-  if (!Number.isFinite(normalized.lat) || !Number.isFinite(normalized.lon)) {
-    logger.info('telegram.update.needs_location', { actorId, chatId: normalized.chatId, rideName });
     await sendMessage(deps.botToken, {
       chatId: normalized.chatId,
-      text: 'Please share your location so I can answer route-aware questions.',
+      text: 'Something went wrong handling that message. Please try again shortly.',
     });
-    return;
   }
-
-  const lat = normalized.lat;
-  const lon = normalized.lon;
-  if (lat === undefined || lon === undefined) {
-    await sendMessage(deps.botToken, {
-      chatId: normalized.chatId,
-      text: 'Please share your location so I can answer route-aware questions.',
-    });
-    return;
-  }
-
-  const ask = deps.askRideQuestion ?? defaultAsk;
-  const answer = await ask({
-    userId: actorId,
-    rideName,
-    text: normalized.text,
-    lat,
-    lon,
-    nowIso: normalized.timestampIso,
-  });
-
-  await appStateStore.recordUtterance({
-    actorId,
-    channel: 'telegram',
-    chatId: normalized.chatId,
-    direction: 'outbound',
-    text: answer,
-    rideName,
-    timestampIso: normalized.timestampIso,
-  });
-
-  await sendMessage(deps.botToken, {
-    chatId: normalized.chatId,
-    text: answer,
-  });
 }
 
 function isRideUpdateIntent(text: string): boolean {

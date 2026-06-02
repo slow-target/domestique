@@ -12,7 +12,10 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
-    "prepare:ride": "tsx cli/prepare.ts"
+    "prepare:ride": "tsx cli/prepare.ts",
+    "security:audit": "npm audit --audit-level=moderate",
+    "security:prod": "npm audit --omit=dev --audit-level=moderate",
+    "security:scan": "npm run security:audit && npm run security:prod"
   },
   "keywords": [
     "cycling",
