@@ -79,6 +79,17 @@
       ]
     },
     {
+      "Sid": "ReadOwnUserPolicyAttachments",
+      "Effect": "Allow",
+      "Action": [
+        "iam:GetUser",
+        "iam:ListAttachedUserPolicies",
+        "iam:ListUserPolicies",
+        "iam:GetUserPolicy"
+      ],
+      "Resource": "arn:aws:iam::563013134599:user/domestique-pipeline-bootstrap-user"
+    },
+    {
       "Sid": "ManageApiGatewayForCustomDomainAndMappings",
       "Effect": "Allow",
       "Action": [
