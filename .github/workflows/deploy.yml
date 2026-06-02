@@ -117,3 +117,13 @@ jobs:
 
       - name: Smoke test
         run: curl -fsS "${{ vars.HEALTHCHECK_URL }}"
+
+      - name: Configure Telegram webhook and commands
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          HEALTHCHECK_URL: ${{ vars.HEALTHCHECK_URL }}
+        run: |
+          node scripts/configure-telegram-bot.mjs \
+            --token "$TELEGRAM_BOT_TOKEN" \
+            --healthcheck-url "$HEALTHCHECK_URL" \
+            --commands-file docs/telegram/commands.json

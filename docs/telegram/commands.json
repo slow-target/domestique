@@ -1,0 +1,14 @@
+[
+  {
+    "command": "about",
+    "description": "Show app status, bot identity, and active ride context"
+  },
+  {
+    "command": "ride",
+    "description": "Set, inspect, or clear active ride context"
+  },
+  {
+    "command": "list",
+    "description": "List recent routes for this chat"
+  }
+]

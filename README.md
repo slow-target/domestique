@@ -51,6 +51,17 @@ Required env for startup:
 
 - `TELEGRAM_BOT_TOKEN`
 
+## Telegram Bot IaC
+
+Deploy now configures Telegram bot integration automatically per environment:
+
+- Sets webhook URL to `<HEALTHCHECK_URL without /health>/telegram/domestique/webhook`
+- Applies command definitions from `docs/telegram/commands.json`
+
+This runs in the deploy workflow via:
+
+- `scripts/configure-telegram-bot.mjs`
+
 ## OpenAPI + Zod Contracts
 
 HTTP contracts are defined in `docs/openapi.yaml` and generated into Zod schemas at:
