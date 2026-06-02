@@ -193,4 +193,25 @@ describe('lambda-http', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('state-for-user-claims-2');
   });
+
+  it('supports API Gateway REST API v1 path and method fields', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+      askRideQuestion: async () => 'v1-ok',
+    });
+
+    const response = await handler({
+      path: '/ask',
+      httpMethod: 'POST',
+      body: JSON.stringify({
+        ride: 'club-100k',
+        text: 'v1 compatibility?',
+        lat: 51.3,
+        lon: -2.7,
+      }),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('v1-ok');
+  });
 });

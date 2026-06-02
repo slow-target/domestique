@@ -6,6 +6,8 @@ import {
 
 export interface ApiGatewayHttpEvent {
   rawPath?: string;
+  path?: string;
+  httpMethod?: string;
   body?: string | null;
   isBase64Encoded?: boolean;
   queryStringParameters?: Record<string, string | undefined> | null;
@@ -35,7 +37,7 @@ export function createLambdaHttpHandler(deps: HttpRouterDependencies) {
     event: ApiGatewayHttpEvent,
   ): Promise<ApiGatewayHttpResult> {
     const path = normalizePath(event);
-    const method = (event.requestContext?.http?.method ?? 'GET').toUpperCase();
+    const method = (event.requestContext?.http?.method ?? event.httpMethod ?? 'GET').toUpperCase();
     const body = withAuthorizerUserId(path, parseBody(event), extractAuthorizerUserId(event));
     const query = event.queryStringParameters ?? undefined;
 
@@ -81,7 +83,11 @@ function parseBody(event: ApiGatewayHttpEvent): unknown {
 
 function normalizePath(event: ApiGatewayHttpEvent): string {
   const rawPath =
-    event.rawPath ?? event.requestContext?.http?.path ?? event.requestContext?.stage ?? '/';
+    event.rawPath ??
+    event.path ??
+    event.requestContext?.http?.path ??
+    event.requestContext?.stage ??
+    '/';
   const stage = event.requestContext?.stage;
 
   if (!stage) {
