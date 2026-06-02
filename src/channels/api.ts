@@ -17,15 +17,18 @@ export interface AskApiResponse {
   answer: string;
 }
 
+export interface AskApiOptions {
+  appStateStore?: AppStateStore;
+  logger?: AppLogger;
+  requestId?: string;
+}
+
 export async function handleAskApi(
   body: AskApiRequest,
   askRideQuestion: (input: AskRideQuestionInput) => Promise<string>,
-  options?: {
-    appStateStore?: AppStateStore;
-    logger?: AppLogger;
-    requestId?: string;
-  },
+  options?: AskApiOptions,
 ): Promise<AskApiResponse> {
+  const requestId = options?.requestId;
   const logger = options?.logger ?? createConsoleLogger();
   try {
     if (!body.ride || !body.text) {
@@ -39,7 +42,7 @@ export async function handleAskApi(
     const appStateStore = options?.appStateStore ?? (await createAppStateStoreFromEnv());
 
     logger.info('api.ask.received', {
-      requestId: options?.requestId,
+      requestId,
       userId: body.userId,
       ride: body.ride,
       text: body.text,
@@ -63,7 +66,7 @@ export async function handleAskApi(
       );
       if (preferenceUpdate) {
         logger.info('api.preference.updated', {
-          requestId: options?.requestId,
+          requestId,
           userId: body.userId,
           responseStyle: preferenceUpdate.responseStyle,
           hasInstructionNote: Boolean(preferenceUpdate.instructionNote),
@@ -92,7 +95,7 @@ export async function handleAskApi(
     return { answer };
   } catch (error) {
     logger.error('api.ask.failed', error, {
-      requestId: options?.requestId,
+      requestId,
       userId: body.userId,
       ride: body.ride,
     });

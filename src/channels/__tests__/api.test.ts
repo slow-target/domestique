@@ -56,4 +56,33 @@ describe('handleAskApi', () => {
 
     expect(receivedRequestId).toBe('req-123');
   });
+
+  it('includes requestId in error log context when request fails', async () => {
+    let receivedErrorRequestId: string | undefined;
+
+    await expect(
+      handleAskApi(
+        {
+          ride: 'club-100k',
+          text: 'trace error',
+          lat: Number.NaN,
+          lon: -2.7,
+        },
+        async () => 'ok',
+        {
+          requestId: 'req-err-1',
+          logger: {
+            info: () => {
+              // no-op for test logger
+            },
+            error: (_event, _error, fields) => {
+              receivedErrorRequestId = fields?.requestId as string | undefined;
+            },
+          },
+        },
+      ),
+    ).rejects.toThrow('lat and lon must be finite numbers');
+
+    expect(receivedErrorRequestId).toBe('req-err-1');
+  });
 });
