@@ -16,6 +16,7 @@ export interface ApiGatewayHttpEvent {
   multiValueQueryStringParameters?: Record<string, string[] | undefined> | null;
   requestContext?: {
     stage?: string;
+    path?: string;
     requestId?: string;
     authorizer?: {
       principalId?: string;
@@ -92,6 +93,7 @@ function normalizePath(event: ApiGatewayHttpEvent): string {
   const rawPath =
     event.rawPath ??
     event.path ??
+    event.requestContext?.path ??
     event.requestContext?.http?.path ??
     event.requestContext?.stage ??
     '/';

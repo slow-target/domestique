@@ -275,6 +275,30 @@ describe('lambda-http', () => {
     expect(response.body).toContain('v1-ok');
   });
 
+  it('falls back to requestContext.path for REST API v1 events', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+      askRideQuestion: async () => 'ctx-path-ok',
+    });
+
+    const response = await handler({
+      httpMethod: 'POST',
+      body: JSON.stringify({
+        ride: 'club-100k',
+        text: 'requestContext path?',
+        lat: 51.3,
+        lon: -2.7,
+      }),
+      requestContext: {
+        stage: 'dev',
+        path: '/dev/ask',
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('ctx-path-ok');
+  });
+
   it('supports correlation headers from multiValueHeaders', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
