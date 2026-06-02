@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { FileAppStateStore } from '../file-user-store.js';
+import { createSecretKeyContextFromEnv } from '../../security/secrets.js';
 
 describe('FileAppStateStore', () => {
   it('persists user documents across instances', async () => {
@@ -31,6 +32,36 @@ describe('FileAppStateStore', () => {
 
       const raw = JSON.parse(await readFile(filePath, 'utf8')) as { users: Record<string, unknown> };
       expect(raw.users['user-1']).toBeDefined();
+    } finally {
+      await rm(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('encrypts RWGPS secrets at rest when encryption key is set', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'domestique-state-'));
+    const filePath = join(dir, 'state.json');
+
+    try {
+      const keyContext = createSecretKeyContextFromEnv({ APP_DATA_ENCRYPTION_KEY: 'at-rest-key' });
+      const store = new FileAppStateStore(filePath, keyContext);
+      await store.setRwgpsToken(
+        'user-1',
+        {
+          accessToken: 'access-plaintext',
+          refreshToken: 'refresh-plaintext',
+          accountId: '42',
+        },
+        '2026-07-01T08:01:00Z',
+      );
+
+      const rawText = await readFile(filePath, 'utf8');
+      expect(rawText.includes('access-plaintext')).toBe(false);
+      expect(rawText.includes('refresh-plaintext')).toBe(false);
+      expect(rawText.includes('accessTokenEncrypted')).toBe(true);
+
+      const hydrated = await store.getUser('user-1');
+      expect(hydrated?.rwgps.accessToken).toBe('access-plaintext');
+      expect(hydrated?.rwgps.refreshToken).toBe('refresh-plaintext');
     } finally {
       await rm(dir, { recursive: true, force: true });
     }

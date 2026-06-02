@@ -22,6 +22,7 @@ export {
 } from './auth/rwgps-broker.js';
 export { handleAskApi } from './channels/api.js';
 export { applyDetectedPreferenceUpdate, detectPreferenceUpdate } from './channels/preferences.js';
+export { handleRwgpsCallbackApi, handleRwgpsLinkStartApi } from './channels/rwgps-api.js';
 export { handleRideCommand, InMemoryRideSessionStore } from './channels/ride-session.js';
 export { completeRwgpsLink, loadRwgpsBrokerConfigFromEnv, startRwgpsLink } from './channels/rwgps-auth.js';
 export { normalizeTelegramUpdate, parseRideName, sendTelegramMessage } from './channels/telegram.js';

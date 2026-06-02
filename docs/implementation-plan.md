@@ -120,16 +120,18 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 **Goal:** make bot conversations user-aware, durable, and auditable.
 
 - [ ] Use Telegram `user_id` plus `chat_id` as the identity anchor for bot conversations.
+- [x] Use Telegram `user_id` plus `chat_id` as the identity anchor for bot conversations.
 - [ ] Use Telegram Login Widget only if a future web UI needs sign-in; it is not the auth mechanism for bot messages.
 - [x] Persist per-user documents for preferences, RWGPS API keys, favorite locations, rides, and conversation history.
 - [x] File-backed local document store for development, with DynamoDB adapter available behind configuration for AWS deployment.
+- [x] Encrypt RWGPS OAuth tokens at rest in persisted user documents when `APP_DATA_ENCRYPTION_KEY` is configured.
 - [x] Mint broker-issued app session tokens after RWGPS login.
 - [x] Detect and persist preference hints from user utterances (response style and sticky instruction notes).
-- [ ] Keep one active ride per user for the current product shape, while allowing future expansion later.
-- [ ] Log every utterance and command with request and user correlation IDs.
-- [ ] Log exceptions with clear error messages and stack traces, while redacting secrets and API keys.
-- [ ] Add routine security scans plus regular refactors to keep methods small, named well, and easy to reason about.
-- [ ] Keep channel identity separate from account auth: Telegram IDs route messages, while RWGPS and Cognito handle account linking and secrets.
+- [x] Keep one active ride per user for the current product shape, while allowing future expansion later.
+- [x] Log every utterance and command with request and user correlation IDs.
+- [x] Log exceptions with clear error messages and stack traces, while redacting secrets and API keys.
+- [x] Add routine security scans plus regular refactors to keep methods small, named well, and easy to reason about.
+- [x] Keep channel identity separate from account auth: Telegram IDs route messages, while RWGPS and Cognito handle account linking and secrets.
 
 **Testable:** two Telegram users keep separate ride state and preferences; logs show distinct correlation IDs for commands and errors.
 
@@ -139,6 +141,7 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 **Goal:** Federated auth so future users can link their own RWGPS accounts.
 
 - [x] Implement RWGPS OAuth broker core (authorization URL builder, code exchange, callback handler, and broker-issued app session token minting).
+- [x] Add API-facing handlers for starting link flow and completing OAuth callbacks.
 - [ ] Create Cognito User Pool
 - [ ] Register RWGPS as an OAuth identity provider in Cognito
 - [ ] Token exchange: Cognito ID token → access RWGPS API on behalf of user

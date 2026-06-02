@@ -9,51 +9,69 @@ import type {
   UserPreferenceDocument,
 } from './user-store.js';
 import { createEmptyUserDocument, InMemoryAppStateStore } from './user-store.js';
+import {
+  createSecretKeyContextFromEnv,
+  fromPersistedRwgpsSecrets,
+  toPersistedRwgpsSecrets,
+  type PersistedRwgpsSecrets,
+} from '../security/secrets.js';
 
 interface AppStateFileFormat {
-  users: Record<string, UserDocument>;
+  users: Record<string, PersistedUserDocument>;
+}
+
+interface PersistedUserDocument extends Omit<UserDocument, 'rwgps'> {
+  rwgps: PersistedRwgpsSecrets;
 }
 
 const DEFAULT_STATE_FILE = resolve(process.cwd(), 'data', 'domestique-state.json');
 
 export class FileAppStateStore implements AppStateStore {
-  constructor(private readonly filePath: string = DEFAULT_STATE_FILE) {}
+  public constructor(
+    private readonly filePath: string = DEFAULT_STATE_FILE,
+    private readonly secretContext = createSecretKeyContextFromEnv(),
+  ) {}
 
   public async getUser(userId: string): Promise<UserDocument | undefined> {
     const state = await this.readState();
-    return state.users[userId];
+    const persisted = state.users[userId];
+    return persisted ? this.toRuntimeUser(persisted) : undefined;
   }
 
   public async getOrCreateUser(userId: string, nowIso = new Date().toISOString()): Promise<UserDocument> {
     const state = await this.readState();
     const existing = state.users[userId];
     if (existing) {
-      return existing;
+      return this.toRuntimeUser(existing);
     }
 
     const user = createEmptyUserDocument(userId, nowIso);
-    state.users[userId] = user;
+    state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);
     return user;
   }
 
   public async recordUtterance(entry: ConversationEntryDocument): Promise<void> {
     const state = await this.readState();
-    const user = state.users[entry.actorId] ?? createEmptyUserDocument(entry.actorId, entry.timestampIso);
+    const user = state.users[entry.actorId]
+      ? this.toRuntimeUser(state.users[entry.actorId])
+      : createEmptyUserDocument(entry.actorId, entry.timestampIso);
     user.updatedAtIso = entry.timestampIso;
     user.conversationHistory = [...user.conversationHistory.slice(-99), entry];
-    state.users[entry.actorId] = user;
+    state.users[entry.actorId] = this.toPersistedUser(user);
     await this.writeState(state);
   }
 
   public async setTelegramChat(userId: string, chatId: string, nowIso = new Date().toISOString()): Promise<void> {
     const state = await this.readState();
-    const user = state.users[userId] ?? createEmptyUserDocument(userId, nowIso);
+    const user = state.users[userId]
+      ? this.toRuntimeUser(state.users[userId])
+      : createEmptyUserDocument(userId, nowIso);
     user.updatedAtIso = nowIso;
     if (!user.telegramChatIds.includes(chatId)) {
       user.telegramChatIds = [...user.telegramChatIds, chatId];
     }
-    state.users[userId] = user;
+    state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);
   }
 
@@ -68,13 +86,15 @@ export class FileAppStateStore implements AppStateStore {
     nowIso = new Date().toISOString(),
   ): Promise<void> {
     const state = await this.readState();
-    const user = state.users[userId] ?? createEmptyUserDocument(userId, nowIso);
+    const user = state.users[userId]
+      ? this.toRuntimeUser(state.users[userId])
+      : createEmptyUserDocument(userId, nowIso);
     user.updatedAtIso = nowIso;
     user.rwgps = {
       ...user.rwgps,
       ...input,
     };
-    state.users[userId] = user;
+    state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);
   }
 
@@ -84,10 +104,12 @@ export class FileAppStateStore implements AppStateStore {
     nowIso = new Date().toISOString(),
   ): Promise<void> {
     const state = await this.readState();
-    const user = state.users[userId] ?? createEmptyUserDocument(userId, nowIso);
+    const user = state.users[userId]
+      ? this.toRuntimeUser(state.users[userId])
+      : createEmptyUserDocument(userId, nowIso);
     user.preferences = updater(user.preferences);
     user.updatedAtIso = nowIso;
-    state.users[userId] = user;
+    state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);
   }
 
@@ -97,7 +119,9 @@ export class FileAppStateStore implements AppStateStore {
     nowIso = new Date().toISOString(),
   ): Promise<void> {
     const state = await this.readState();
-    const user = state.users[userId] ?? createEmptyUserDocument(userId, nowIso);
+    const user = state.users[userId]
+      ? this.toRuntimeUser(state.users[userId])
+      : createEmptyUserDocument(userId, nowIso);
     const existingIndex = user.favoriteLocations.findIndex((entry) => entry.name === location.name);
     if (existingIndex >= 0) {
       user.favoriteLocations = user.favoriteLocations.map((entry, index) => (index === existingIndex ? location : entry));
@@ -105,25 +129,29 @@ export class FileAppStateStore implements AppStateStore {
       user.favoriteLocations = [...user.favoriteLocations, location];
     }
     user.updatedAtIso = nowIso;
-    state.users[userId] = user;
+    state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);
   }
 
   public async setActiveRide(userId: string, ride: RideDocument, nowIso = new Date().toISOString()): Promise<void> {
     const state = await this.readState();
-    const user = state.users[userId] ?? createEmptyUserDocument(userId, nowIso);
+    const user = state.users[userId]
+      ? this.toRuntimeUser(state.users[userId])
+      : createEmptyUserDocument(userId, nowIso);
     user.rides = [ride, ...user.rides.filter((entry) => entry.rideName !== ride.rideName)];
     user.updatedAtIso = nowIso;
-    state.users[userId] = user;
+    state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);
   }
 
   public async clearActiveRide(userId: string, rideName: string, nowIso = new Date().toISOString()): Promise<void> {
     const state = await this.readState();
-    const user = state.users[userId] ?? createEmptyUserDocument(userId, nowIso);
+    const user = state.users[userId]
+      ? this.toRuntimeUser(state.users[userId])
+      : createEmptyUserDocument(userId, nowIso);
     user.rides = user.rides.map((ride) => (ride.rideName === rideName ? { ...ride, status: 'archived', updatedAtIso: nowIso } : ride));
     user.updatedAtIso = nowIso;
-    state.users[userId] = user;
+    state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);
   }
 
@@ -145,6 +173,20 @@ export class FileAppStateStore implements AppStateStore {
     await writeFile(tempPath, `${JSON.stringify(state, null, 2)}\n`, 'utf8');
     await rename(tempPath, this.filePath);
   }
+
+  private toPersistedUser(user: UserDocument): PersistedUserDocument {
+    return {
+      ...user,
+      rwgps: toPersistedRwgpsSecrets(user.rwgps, this.secretContext),
+    };
+  }
+
+  private toRuntimeUser(user: PersistedUserDocument): UserDocument {
+    return {
+      ...user,
+      rwgps: fromPersistedRwgpsSecrets(user.rwgps, this.secretContext),
+    };
+  }
 }
 
 export async function createAppStateStoreFromEnv(env: NodeJS.ProcessEnv = process.env): Promise<AppStateStore> {
@@ -154,7 +196,7 @@ export async function createAppStateStoreFromEnv(env: NodeJS.ProcessEnv = proces
 
   const stateFile = env.DOMESTIQUE_APP_STATE_FILE;
   if (stateFile) {
-    return new FileAppStateStore(resolve(process.cwd(), stateFile));
+    return new FileAppStateStore(resolve(process.cwd(), stateFile), createSecretKeyContextFromEnv(env));
   }
 
   const dynamoTable = env.DOMESTIQUE_APP_STATE_TABLE ?? env.APP_STATE_TABLE;

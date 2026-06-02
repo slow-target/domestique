@@ -479,6 +479,7 @@
               <li><strong>Web login scope:</strong> Telegram Login Widget only if a future web UI needs sign-in; not for bot messages.</li>
               <li><strong>Persistence shape:</strong> per-user documents for preferences, RWGPS API keys, favorite locations, rides, and conversation history.</li>
               <li><strong>Preference capture:</strong> detect response-style and sticky instruction-note hints from utterances and persist them to user preferences.</li>
+              <li><strong>Token-at-rest security:</strong> RWGPS OAuth secrets are encrypted in persisted user documents when <code>APP_DATA_ENCRYPTION_KEY</code> is configured.</li>
               <li><strong>Ride model:</strong> one active ride per user for the current product shape, with room to expand later.</li>
               <li><strong>Logging:</strong> every utterance and command gets a correlation id; exceptions log error details and stack traces, while secrets are redacted.</li>
               <li><strong>Engineering guardrails:</strong> keep methods short, names explicit, and refactors routine; treat security scans as part of the workflow.</li>
@@ -495,6 +496,7 @@
             <p class="goal">Goal: let future users link their own RWGPS accounts safely.</p>
             <ul>
               <li><strong>Broker core:</strong> implemented authorization URL builder, code exchange, callback handler, and broker-issued app session token minting in the auth module.</li>
+              <li><strong>API handlers:</strong> implemented endpoint-ready handlers to start the RWGPS link flow and complete OAuth callbacks.</li>
               <li><strong>RWGPS app registration:</strong> create or update RWGPS API client before Cognito federation work starts.</li>
               <li><strong>RWGPS required URLs:</strong> configure application URL, webhook URL, and all redirect URIs for every active environment.</li>
               <li><strong>URL template to fill in:</strong> Dev application URL <code>https://&lt;dev-domain&gt;</code>, dev webhook URL <code>https://&lt;dev-domain&gt;/channels/rwgps/webhook</code>, dev redirect URI <code>https://&lt;dev-cognito-domain&gt;/oauth2/idpresponse</code>; Prod application URL <code>https://&lt;prod-domain&gt;</code>, prod webhook URL <code>https://&lt;prod-domain&gt;/channels/rwgps/webhook</code>, prod redirect URI <code>https://&lt;prod-cognito-domain&gt;/oauth2/idpresponse</code>.</li>

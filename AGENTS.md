@@ -87,6 +87,7 @@ Services are pre-fetched within a configurable corridor (default 5 km) of the ro
 - Design for multi-user isolation: Telegram bot flows should key identity from Telegram `user_id` and `chat_id`, with explicit per-user documents for preferences, keys, rides, favorites, and history.
 - Keep channel identity separate from account auth: Telegram IDs route messages, while RWGPS/Cognito handles account linking and secrets.
 - Default the app-state store to durable document persistence, with file-backed local state for development and a DynamoDB adapter for AWS deployment.
+- Encrypt RWGPS OAuth tokens at rest in persisted user documents (file and DynamoDB paths) using `APP_DATA_ENCRYPTION_KEY`.
 - Log every incoming utterance and command with correlation identifiers; log exceptions with error messages and stack traces, and never log secrets or API keys.
 - Treat security as routine work: after meaningful commits, run tests, build, and a dependency/security scan before pushing when auth, persistence, or network code changed.
 - All distances in **kilometres**, all coordinates as `{ lat: number; lon: number }`

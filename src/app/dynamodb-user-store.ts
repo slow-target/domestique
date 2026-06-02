@@ -9,11 +9,17 @@ import type {
   UserPreferenceDocument,
 } from './user-store.js';
 import { InMemoryAppStateStore } from './user-store.js';
+import {
+  createSecretKeyContextFromEnv,
+  fromPersistedRwgpsSecrets,
+  toPersistedRwgpsSecrets,
+} from '../security/secrets.js';
 
 const DEFAULT_REGION = 'eu-west-2';
 
 export class DynamoDbAppStateStore implements AppStateStore {
   private readonly client: DynamoDBDocumentClient;
+  private readonly secretContext;
 
   constructor(
     private readonly tableName: string,
@@ -29,6 +35,7 @@ export class DynamoDbAppStateStore implements AppStateStore {
           removeUndefinedValues: true,
         },
       });
+    this.secretContext = createSecretKeyContextFromEnv(process.env);
   }
 
   public async getUser(userId: string): Promise<UserDocument | undefined> {
@@ -139,7 +146,7 @@ export class DynamoDbAppStateStore implements AppStateStore {
       createdAtIso: readString(item.createdAtIso, new Date().toISOString()),
       updatedAtIso: readString(item.updatedAtIso, new Date().toISOString()),
       telegramChatIds: readStringArray(item.telegramChatIds),
-      rwgps: readObject(item.rwgps),
+      rwgps: fromPersistedRwgpsSecrets(readObject(item.rwgps), this.secretContext),
       preferences: readObject(item.preferences, { instructionNotes: [] }),
       favoriteLocations: readArray(item.favoriteLocations),
       rides: readArray(item.rides),
@@ -153,6 +160,7 @@ export class DynamoDbAppStateStore implements AppStateStore {
         TableName: this.tableName,
         Item: {
           ...user,
+          rwgps: toPersistedRwgpsSecrets(user.rwgps, this.secretContext),
           userId: user.userId,
         },
       }),
