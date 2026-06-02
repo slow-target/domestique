@@ -440,6 +440,9 @@
               <li><strong>Pace guardrail:</strong> the pace tool now flags estimates as unreliable when the rider position snaps more than 2 km away from the route.</li>
               <li><strong>Ride-context orchestration:</strong> implemented deterministic and live-tool execution paths, plus ride-name context loading helpers.</li>
               <li><strong>Test coverage:</strong> provider, tool, context store, and ride-agent tests are in place and passing.</li>
+              <li><strong>Conversation continuity (next):</strong> persist and reuse per-user model context across turns, rather than treating each rider message as a fresh model start.</li>
+              <li><strong>Prompt caching evaluation (next):</strong> benchmark provider-level caching/reuse options in the active OpenAI path, and define the Bedrock/Anthropic prompt-caching plan for re-enable.</li>
+              <li><strong>Cost and latency proof (next):</strong> add instrumentation to compare cached versus non-cached prompt paths before default rollout.</li>
               <li><strong>Remaining integration:</strong> wire channel entrypoints to the live-tool ride-agent path and validate a real OpenAI-backed flow.</li>
               <li><strong>Ops baseline:</strong> OpenAI API key for delivery, AWS profile <code>slowtarget</code> in <code>eu-west-2</code> retained for fallback verification.</li>
             </ul>

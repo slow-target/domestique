@@ -92,6 +92,9 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 - [ ] `src/agent/tools/schedule.ts` — `schedule` tool: upcoming controls and timing
 - [ ] Integration test: mock GPS position + message → verify agent response includes time in hand
 - [ ] AWS profile: `slowtarget`, region: `eu-west-2`
+- [ ] Add cross-turn conversation continuity in the active provider path (store and reuse per-user model context across messages, not only within one tool loop).
+- [ ] Evaluate provider-level prompt caching strategy and guardrails: OpenAI reuse controls in the current path, plus Anthropic/Bedrock prompt-caching options when Bedrock is re-enabled.
+- [ ] Add token-cost and latency instrumentation for cached vs non-cached prompts to verify real benefit before enabling by default.
 
 **Testable:** Send "how am I doing?" with a lat/lon, get a sensible response.
 
