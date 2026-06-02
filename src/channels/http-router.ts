@@ -62,49 +62,9 @@ export async function handleHttpRouter(
   }
 
   try {
-    if (method === 'POST' && request.path === '/ask') {
-      const body = parseJsonBody<AskApiRequest>(request.body);
-      const requestId = request.headers?.['x-correlation-id'] ?? request.headers?.['x-request-id'];
-      const result = await handleAskApi(
-        body,
-        deps.askRideQuestion ?? defaultAskRideQuestion,
-        {
-          requestId,
-        },
-      );
-      return ok(result, responseHeaders);
-    }
-
-    if (method === 'POST' && request.path === '/telegram/webhook') {
-      const update = parseJsonBody<TelegramUpdate>(request.body);
-      await handleTelegramWebhook(update, {
-        botToken: deps.botToken,
-        askRideQuestion: deps.askRideQuestion,
-        askReadOnlyQuestion: deps.askReadOnlyQuestion,
-        sendMessage: deps.sendMessage,
-      });
-      return ok({ ok: true }, responseHeaders);
-    }
-
-    if (method === 'POST' && request.path === '/rwgps/link/start') {
-      const body = parseJsonBody<{ userId: string }>(request.body);
-      const startRwgpsLinkApi = deps.startRwgpsLinkApi ?? handleRwgpsLinkStartApi;
-      const result = await startRwgpsLinkApi({
-        userId: body.userId,
-      });
-      return ok(result, responseHeaders);
-    }
-
-    if (method === 'GET' && request.path === '/rwgps/callback') {
-      const code = request.query?.code;
-      const state = request.query?.state;
-      const completeRwgpsCallbackApi =
-        deps.completeRwgpsCallbackApi ?? handleRwgpsCallbackApi;
-      const result = await completeRwgpsCallbackApi({
-        code: code ?? '',
-        state: state ?? '',
-      });
-      return ok(result, responseHeaders);
+    const routedResponse = await routeKnownRequest(request, method, deps, responseHeaders);
+    if (routedResponse) {
+      return routedResponse;
     }
 
     return {
@@ -195,6 +155,8 @@ function getHeaderValue(
 
 function getAllowedMethodsForPath(path: string): string[] | undefined {
   switch (path) {
+    case '/health':
+      return ['GET'];
     case '/ask':
     case '/telegram/webhook':
     case '/rwgps/link/start':
@@ -204,4 +166,68 @@ function getAllowedMethodsForPath(path: string): string[] | undefined {
     default:
       return undefined;
   }
+}
+
+async function routeKnownRequest(
+  request: HttpRouterRequest,
+  method: string,
+  deps: HttpRouterDependencies,
+  responseHeaders: Record<string, string>,
+): Promise<HttpRouterResponse | undefined> {
+  if (method === 'GET' && request.path === '/health') {
+    return ok(
+      {
+        ok: true,
+        service: 'domestique',
+      },
+      responseHeaders,
+    );
+  }
+
+  if (method === 'POST' && request.path === '/ask') {
+    const body = parseJsonBody<AskApiRequest>(request.body);
+    const requestId = request.headers?.['x-correlation-id'] ?? request.headers?.['x-request-id'];
+    const result = await handleAskApi(
+      body,
+      deps.askRideQuestion ?? defaultAskRideQuestion,
+      {
+        requestId,
+      },
+    );
+    return ok(result, responseHeaders);
+  }
+
+  if (method === 'POST' && request.path === '/telegram/webhook') {
+    const update = parseJsonBody<TelegramUpdate>(request.body);
+    await handleTelegramWebhook(update, {
+      botToken: deps.botToken,
+      askRideQuestion: deps.askRideQuestion,
+      askReadOnlyQuestion: deps.askReadOnlyQuestion,
+      sendMessage: deps.sendMessage,
+    });
+    return ok({ ok: true }, responseHeaders);
+  }
+
+  if (method === 'POST' && request.path === '/rwgps/link/start') {
+    const body = parseJsonBody<{ userId: string }>(request.body);
+    const startRwgpsLinkApi = deps.startRwgpsLinkApi ?? handleRwgpsLinkStartApi;
+    const result = await startRwgpsLinkApi({
+      userId: body.userId,
+    });
+    return ok(result, responseHeaders);
+  }
+
+  if (method === 'GET' && request.path === '/rwgps/callback') {
+    const code = request.query?.code;
+    const state = request.query?.state;
+    const completeRwgpsCallbackApi =
+      deps.completeRwgpsCallbackApi ?? handleRwgpsCallbackApi;
+    const result = await completeRwgpsCallbackApi({
+      code: code ?? '',
+      state: state ?? '',
+    });
+    return ok(result, responseHeaders);
+  }
+
+  return undefined;
 }

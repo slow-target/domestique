@@ -2,6 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { createLambdaHttpHandler, createLambdaHttpHandlerFromEnv } from '../lambda-http.js';
 
 describe('lambda-http', () => {
+  it('routes health requests from API Gateway events', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+    });
+
+    const response = await handler({
+      rawPath: '/health',
+      requestContext: {
+        http: {
+          method: 'GET',
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('"ok":true');
+  });
+
   it('routes ask requests from API Gateway events', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',

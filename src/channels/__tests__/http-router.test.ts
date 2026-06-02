@@ -2,6 +2,22 @@ import { describe, expect, it } from 'vitest';
 import { handleHttpRouter } from '../http-router.js';
 
 describe('http-router', () => {
+  it('returns health payload', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'GET',
+        path: '/health',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('"ok":true');
+    expect(response.body).toContain('domestique');
+  });
+
   it('routes /ask requests', async () => {
     const response = await handleHttpRouter(
       {
