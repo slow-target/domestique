@@ -1,6 +1,6 @@
 {
   "name": "domestique",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "AI-powered real-time riding companion for long-distance cycling",
   "type": "module",
   "engines": {
