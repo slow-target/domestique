@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { handleHttpRouter } from '../http-router.js';
+import { getAppStatus } from '../../app/app-info.js';
 
 describe('http-router', () => {
   it('returns health payload', async () => {
@@ -18,7 +19,8 @@ describe('http-router', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('"ok":true');
     expect(response.body).toContain('domestique');
-    expect(response.body).toContain('"version":"0.1.0"');
+    const appStatus = getAppStatus();
+    expect(response.body).toContain(`"version":"${appStatus.version}"`);
     expect(response.body).toContain('"environment":"test"');
   });
 

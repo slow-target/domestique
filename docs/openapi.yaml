@@ -1,0 +1,259 @@
+openapi: 3.0.3
+info:
+  title: Domestique HTTP API
+  version: 0.1.0
+  description: HTTP endpoints exposed by the Domestique Lambda router.
+servers:
+  - url: https://api.problemsolver.co.uk/{environment}
+    variables:
+      environment:
+        default: dev
+        enum:
+          - dev
+          - prod
+  - url: http://localhost:3000
+paths:
+  /health:
+    get:
+      operationId: getHealth
+      summary: Health check and app metadata
+      responses:
+        '200':
+          description: Healthy status
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppStatus'
+    head:
+      operationId: headHealth
+      summary: Health check probe without body
+      responses:
+        '200':
+          description: Healthy status
+
+  /ask:
+    post:
+      operationId: postAsk
+      summary: Ask a ride question
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AskApiRequest'
+      responses:
+        '200':
+          description: Ride answer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AskApiResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /telegram/webhook:
+    post:
+      operationId: postTelegramWebhookCompat
+      summary: Telegram webhook endpoint (compatibility path)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramUpdate'
+      responses:
+        '200':
+          description: Webhook processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /telegram/domestique/webhook:
+    post:
+      operationId: postTelegramWebhook
+      summary: Preferred Telegram webhook endpoint
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/TelegramUpdate'
+      responses:
+        '200':
+          description: Webhook processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OkResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /rwgps/link/start:
+    post:
+      operationId: postRwgpsLinkStart
+      summary: Start RWGPS OAuth linking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RwgpsLinkStartApiRequest'
+      responses:
+        '200':
+          description: OAuth authorize URL
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RwgpsLinkStartApiResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /rwgps/callback:
+    get:
+      operationId: getRwgpsCallback
+      summary: Complete RWGPS OAuth callback
+      parameters:
+        - in: query
+          name: code
+          required: true
+          schema:
+            type: string
+        - in: query
+          name: state
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: OAuth callback processed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RwgpsCallbackApiResponse'
+        '400':
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  schemas:
+    AppStatus:
+      type: object
+      required:
+        - ok
+        - service
+        - version
+        - environment
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+        service:
+          type: string
+        version:
+          type: string
+        environment:
+          type: string
+
+    AskApiRequest:
+      type: object
+      required:
+        - ride
+        - text
+        - lat
+        - lon
+      properties:
+        ride:
+          type: string
+        text:
+          type: string
+        lat:
+          type: number
+        lon:
+          type: number
+        nowIso:
+          type: string
+          format: date-time
+        userId:
+          type: string
+
+    AskApiResponse:
+      type: object
+      required:
+        - answer
+      properties:
+        answer:
+          type: string
+
+    RwgpsLinkStartApiRequest:
+      type: object
+      required:
+        - userId
+      properties:
+        userId:
+          type: string
+
+    RwgpsLinkStartApiResponse:
+      type: object
+      required:
+        - authorizeUrl
+      properties:
+        authorizeUrl:
+          type: string
+          format: uri
+
+    RwgpsCallbackApiResponse:
+      type: object
+      required:
+        - userId
+        - appSessionToken
+      properties:
+        userId:
+          type: string
+        appSessionToken:
+          type: string
+        rwgpsAccountId:
+          type: string
+
+    TelegramUpdate:
+      type: object
+      additionalProperties: true
+      description: Telegram update payload as forwarded by Telegram Bot API.
+
+    OkResponse:
+      type: object
+      required:
+        - ok
+      properties:
+        ok:
+          type: boolean
+          enum: [true]
+
+    ErrorResponse:
+      type: object
+      required:
+        - error
+      properties:
+        error:
+          type: string

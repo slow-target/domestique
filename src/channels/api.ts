@@ -3,19 +3,9 @@ import { createConsoleLogger, type AppLogger } from '../observability/logger.js'
 import { type AppStateStore } from '../app/user-store.js';
 import { createAppStateStoreFromEnv } from '../app/file-user-store.js';
 import { applyDetectedPreferenceUpdate } from './preferences.js';
+import type { AskApiRequest, AskApiResponse } from '../generated/domestique-types.js';
 
-export interface AskApiRequest {
-  ride: string;
-  text: string;
-  lat: number;
-  lon: number;
-  nowIso?: string;
-  userId?: string;
-}
-
-export interface AskApiResponse {
-  answer: string;
-}
+export type { AskApiRequest, AskApiResponse };
 
 export interface AskApiOptions {
   appStateStore?: AppStateStore;

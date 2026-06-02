@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { InMemoryRideSessionStore } from '../ride-session.js';
 import { handleTelegramWebhook } from '../webhook.js';
+import { getAppStatus } from '../../app/app-info.js';
 
 describe('handleTelegramWebhook', () => {
   it('sends agent answer when ride and location are present', async () => {
@@ -129,6 +130,7 @@ describe('handleTelegramWebhook', () => {
   it('returns app status and ride context for /about', async () => {
     process.env.DOMESTIQUE_ENV = 'test';
     const sent: Array<{ chatId: string; text: string }> = [];
+    const appStatus = getAppStatus({ ...process.env, DOMESTIQUE_ENV: 'test' });
     const sessionStore = new InMemoryRideSessionStore();
     sessionStore.set('123', {
       rideName: 'club-100k',
@@ -166,7 +168,7 @@ describe('handleTelegramWebhook', () => {
 
     expect(sent[0]?.text).toContain('domestique');
     expect(sent[0]?.text).toContain('Health: ok');
-    expect(sent[0]?.text).toContain('Version: 0.1.0');
+    expect(sent[0]?.text).toContain(`Version: ${appStatus.version}`);
     expect(sent[0]?.text).toContain('Environment: test');
     expect(sent[0]?.text).toContain('Bot: Crank (@FullValueBot)');
     expect(sent[0]?.text).toContain('Ride context: club-100k');

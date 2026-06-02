@@ -51,6 +51,26 @@ Required env for startup:
 
 - `TELEGRAM_BOT_TOKEN`
 
+## OpenAPI + Zod Contracts
+
+HTTP contracts are defined in `docs/openapi.yaml` and generated into Zod schemas at:
+
+- `src/generated/domestique-zod.ts`
+- `src/generated/domestique-types.ts` (TypeScript types inferred from generated Zod schemas)
+
+Regenerate after changing the OpenAPI spec:
+
+```bash
+npm run openapi:generate
+```
+
+Runtime request/response validation in the HTTP router uses these generated Zod schemas so handlers are checked at runtime and types stay aligned with the spec.
+
+Current Zod docs (v4):
+
+- https://zod.dev/
+- https://zod.dev/api
+
 ## Route Import (RWGPS)
 
 Import a GPX route with controls and cue sheet into RideWithGPS in one step:

@@ -67,8 +67,7 @@ describe('lambda-http', () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
       startRwgpsLinkApi: async ({ userId }) => ({
-        authorizeUrl: `https://example.test/auth?userId=${userId}`,
-        state: 'stage-test',
+        authorizeUrl: `https://example.test/auth?userId=${userId}&stage=stage-test`,
       }),
     });
 
@@ -85,6 +84,7 @@ describe('lambda-http', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('stage-test');
+    expect(response.body).toContain('user-1');
   });
 
   it('decodes base64 request bodies', async () => {
@@ -206,8 +206,7 @@ describe('lambda-http', () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
       startRwgpsLinkApi: async ({ userId }) => ({
-        authorizeUrl: 'https://example.test/auth',
-        state: `state-for-${userId}`,
+        authorizeUrl: `https://example.test/auth?state=state-for-${userId}`,
       }),
     });
 
@@ -234,8 +233,7 @@ describe('lambda-http', () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
       startRwgpsLinkApi: async ({ userId }) => ({
-        authorizeUrl: 'https://example.test/auth',
-        state: `state-for-${userId}`,
+        authorizeUrl: `https://example.test/auth?state=state-for-${userId}`,
       }),
     });
 

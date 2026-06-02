@@ -5,24 +5,21 @@ import {
   type CompleteRwgpsLinkInput,
   type StartRwgpsLinkInput,
 } from './rwgps-auth.js';
+import type {
+  RwgpsCallbackApiResponse,
+  RwgpsLinkStartApiRequest,
+  RwgpsLinkStartApiResponse,
+} from '../generated/domestique-types.js';
 
-export interface RwgpsLinkStartApiRequest {
-  userId: string;
-}
-
-export interface RwgpsLinkStartApiResponse {
-  authorizeUrl: string;
-}
+export type {
+  RwgpsCallbackApiResponse,
+  RwgpsLinkStartApiRequest,
+  RwgpsLinkStartApiResponse,
+};
 
 export interface RwgpsCallbackApiRequest {
   code: string;
   state: string;
-}
-
-export interface RwgpsCallbackApiResponse {
-  userId: string;
-  appSessionToken: string;
-  rwgpsAccountId?: string;
 }
 
 export interface RwgpsLinkStartApiOptions {

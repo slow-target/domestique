@@ -4,6 +4,17 @@ import { handleAskApi, type AskApiRequest } from './api.js';
 import { handleRwgpsCallbackApi, handleRwgpsLinkStartApi } from './rwgps-api.js';
 import type { TelegramUpdate } from './telegram.js';
 import { handleTelegramWebhook, type TelegramWebhookDependencies } from './webhook.js';
+import { operations } from '../generated/domestique-zod.js';
+
+const appStatusSchema = operations.getHealth.responses[200].content['application/json'];
+const askRequestSchema = operations.postAsk.requestBody.content['application/json'];
+const askResponseSchema = operations.postAsk.responses[200].content['application/json'];
+const webhookRequestSchema = operations.postTelegramWebhook.requestBody.content['application/json'];
+const okResponseSchema = operations.postTelegramWebhook.responses[200].content['application/json'];
+const rwgpsStartRequestSchema = operations.postRwgpsLinkStart.requestBody.content['application/json'];
+const rwgpsStartResponseSchema = operations.postRwgpsLinkStart.responses[200].content['application/json'];
+const rwgpsCallbackQuerySchema = operations.getRwgpsCallback.parameters.query;
+const rwgpsCallbackResponseSchema = operations.getRwgpsCallback.responses[200].content['application/json'];
 
 export interface HttpRouterRequest {
   method: string;
@@ -120,12 +131,35 @@ function parseJsonBody<T>(value: unknown): T {
   return value as T;
 }
 
+function parseJsonBodyWithSchema<T>(
+  value: unknown,
+  schema: { parse: (input: unknown) => T },
+): T {
+  const parsedBody = parseJsonBody<unknown>(value);
+  return schema.parse(parsedBody);
+}
+
+function parseWithSchema<T>(
+  value: unknown,
+  schema: { parse: (input: unknown) => T },
+): T {
+  return schema.parse(value);
+}
+
 function ok(payload: unknown, headers: Record<string, string>): HttpRouterResponse {
   return {
     statusCode: 200,
     headers,
     body: JSON.stringify(payload),
   };
+}
+
+function okWithSchema<T>(
+  payload: unknown,
+  schema: { parse: (input: unknown) => T },
+  headers: Record<string, string>,
+): HttpRouterResponse {
+  return ok(parseWithSchema(payload, schema), headers);
 }
 
 function buildResponseHeaders(
@@ -185,7 +219,7 @@ async function routeKnownRequest(
     getHeaderValue(request.headers, 'x-request-id');
 
   if (method === 'GET' && request.path === '/health') {
-    return ok(getAppStatus(), responseHeaders);
+    return okWithSchema(getAppStatus(), appStatusSchema, responseHeaders);
   }
 
   if (method === 'HEAD' && request.path === '/health') {
@@ -197,7 +231,7 @@ async function routeKnownRequest(
   }
 
   if (method === 'POST' && request.path === '/ask') {
-    const body = parseJsonBody<AskApiRequest>(request.body);
+    const body = parseJsonBodyWithSchema<AskApiRequest>(request.body, askRequestSchema);
     const result = await handleAskApi(
       body,
       deps.askRideQuestion ?? defaultAskRideQuestion,
@@ -205,22 +239,22 @@ async function routeKnownRequest(
         requestId,
       },
     );
-    return ok(result, responseHeaders);
+    return okWithSchema(result, askResponseSchema, responseHeaders);
   }
 
   if (method === 'POST' && TELEGRAM_WEBHOOK_PATHS.has(request.path)) {
-    const update = parseJsonBody<TelegramUpdate>(request.body);
+    const update = parseJsonBodyWithSchema(request.body, webhookRequestSchema) as unknown as TelegramUpdate;
     await handleTelegramWebhook(update, {
       botToken: deps.botToken,
       askRideQuestion: deps.askRideQuestion,
       askReadOnlyQuestion: deps.askReadOnlyQuestion,
       sendMessage: deps.sendMessage,
     });
-    return ok({ ok: true }, responseHeaders);
+    return okWithSchema({ ok: true }, okResponseSchema, responseHeaders);
   }
 
   if (method === 'POST' && request.path === '/rwgps/link/start') {
-    const body = parseJsonBody<{ userId: string }>(request.body);
+    const body = parseJsonBodyWithSchema<{ userId: string }>(request.body, rwgpsStartRequestSchema);
     const startRwgpsLinkApi = deps.startRwgpsLinkApi ?? handleRwgpsLinkStartApi;
     const result = await startRwgpsLinkApi(
       {
@@ -230,24 +264,29 @@ async function routeKnownRequest(
         requestId,
       },
     );
-    return ok(result, responseHeaders);
+    return okWithSchema(result, rwgpsStartResponseSchema, responseHeaders);
   }
 
   if (method === 'GET' && request.path === '/rwgps/callback') {
-    const code = request.query?.code;
-    const state = request.query?.state;
+    const query = parseWithSchema(
+      {
+        code: request.query?.code,
+        state: request.query?.state,
+      },
+      rwgpsCallbackQuerySchema,
+    );
     const completeRwgpsCallbackApi =
       deps.completeRwgpsCallbackApi ?? handleRwgpsCallbackApi;
     const result = await completeRwgpsCallbackApi(
       {
-        code: code ?? '',
-        state: state ?? '',
+        code: query.code,
+        state: query.state,
       },
       {
         requestId,
       },
     );
-    return ok(result, responseHeaders);
+    return okWithSchema(result, rwgpsCallbackResponseSchema, responseHeaders);
   }
 
   return undefined;
