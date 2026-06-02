@@ -53,6 +53,8 @@ jobs:
             HEALTHCHECK_URL
             DOMESTIQUE_ENV
             RWGPS_REDIRECT_URI
+            RWGPS_AUTHORIZE_URL
+            RWGPS_TOKEN_URL
           )
 
           required_secrets=(
@@ -129,8 +131,8 @@ jobs:
         run: |
           set -euo pipefail
 
-          authorize_url="${RWGPS_AUTHORIZE_URL:-https://ridewithgps.com/oauth/authorize}"
-          token_url="${RWGPS_TOKEN_URL:-https://ridewithgps.com/oauth/token}"
+          authorize_url="${RWGPS_AUTHORIZE_URL}"
+          token_url="${RWGPS_TOKEN_URL}"
 
           redirect_uri_escaped="$(jq -rn --arg v "${RWGPS_REDIRECT_URI}" '$v|@uri')"
           auth_probe="${authorize_url}?client_id=${RWGPS_CLIENT_ID}&redirect_uri=${redirect_uri_escaped}&response_type=code&scope=read&state=env-check"

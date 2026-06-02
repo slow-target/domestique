@@ -50,8 +50,8 @@ Set these in each GitHub environment.
 - `BEDROCK_MODEL_ID` (optional fallback)
 - `DOMESTIQUE_APP_STATE_TABLE` (if using DynamoDB)
 - `RWGPS_REDIRECT_URI`
-- `RWGPS_AUTHORIZE_URL` (optional override)
-- `RWGPS_TOKEN_URL` (optional override)
+- `RWGPS_AUTHORIZE_URL`
+- `RWGPS_TOKEN_URL`
 
 ### Shared secret keys
 

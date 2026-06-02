@@ -12,6 +12,7 @@ describe('rwgps-broker', () => {
       clientId: 'client-1',
       redirectUri: 'https://example.com/callback',
       stateToken: 'state-token',
+      authorizeUrl: 'https://ridewithgps.com/oauth/authorize',
     });
 
     const parsed = new URL(url);
@@ -39,6 +40,8 @@ describe('rwgps-broker', () => {
         clientId: 'client-1',
         clientSecret: 'secret-1',
         redirectUri: 'https://example.com/callback',
+          authorizeUrl: 'https://ridewithgps.com/oauth/authorize',
+          tokenUrl: 'https://ridewithgps.com/oauth/token',
         appSessionSecret: secret,
       },
       appStateStore: store,
@@ -82,6 +85,8 @@ describe('rwgps-broker', () => {
           clientId: 'client-1',
           clientSecret: 'secret-1',
           redirectUri: 'https://example.com/callback',
+          authorizeUrl: 'https://ridewithgps.com/oauth/authorize',
+          tokenUrl: 'https://ridewithgps.com/oauth/token',
           appSessionSecret: 'app-secret',
         },
         appStateStore: store,

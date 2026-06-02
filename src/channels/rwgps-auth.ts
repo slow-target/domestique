@@ -93,11 +93,13 @@ export function loadRwgpsBrokerConfigFromEnv(
   const clientId = env.RWGPS_CLIENT_ID;
   const clientSecret = env.RWGPS_CLIENT_SECRET;
   const redirectUri = env.RWGPS_REDIRECT_URI;
+  const authorizeUrl = env.RWGPS_AUTHORIZE_URL;
+  const tokenUrl = env.RWGPS_TOKEN_URL;
   const appSessionSecret = env.APP_SESSION_SECRET;
 
-  if (!clientId || !clientSecret || !redirectUri || !appSessionSecret) {
+  if (!clientId || !clientSecret || !redirectUri || !authorizeUrl || !tokenUrl || !appSessionSecret) {
     throw new Error(
-      'RWGPS broker config missing required env vars: RWGPS_CLIENT_ID, RWGPS_CLIENT_SECRET, RWGPS_REDIRECT_URI, APP_SESSION_SECRET',
+      'RWGPS broker config missing required env vars: RWGPS_CLIENT_ID, RWGPS_CLIENT_SECRET, RWGPS_REDIRECT_URI, RWGPS_AUTHORIZE_URL, RWGPS_TOKEN_URL, APP_SESSION_SECRET',
     );
   }
 
@@ -105,8 +107,8 @@ export function loadRwgpsBrokerConfigFromEnv(
     clientId,
     clientSecret,
     redirectUri,
+    authorizeUrl,
+    tokenUrl,
     appSessionSecret,
-    authorizeUrl: env.RWGPS_AUTHORIZE_URL,
-    tokenUrl: env.RWGPS_TOKEN_URL,
   };
 }

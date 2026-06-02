@@ -14,6 +14,8 @@ describe('rwgps-auth channel flow', () => {
         RWGPS_CLIENT_ID: 'client-1',
         RWGPS_CLIENT_SECRET: 'secret-1',
         RWGPS_REDIRECT_URI: 'https://example.com/callback',
+        RWGPS_AUTHORIZE_URL: 'https://ridewithgps.com/oauth/authorize',
+        RWGPS_TOKEN_URL: 'https://ridewithgps.com/oauth/token',
         APP_SESSION_SECRET: 'app-secret',
       },
     });
@@ -29,6 +31,8 @@ describe('rwgps-auth channel flow', () => {
       RWGPS_CLIENT_ID: 'client-1',
       RWGPS_CLIENT_SECRET: 'secret-1',
       RWGPS_REDIRECT_URI: 'https://example.com/callback',
+      RWGPS_AUTHORIZE_URL: 'https://ridewithgps.com/oauth/authorize',
+      RWGPS_TOKEN_URL: 'https://ridewithgps.com/oauth/token',
       APP_SESSION_SECRET: 'app-secret',
       NODE_ENV: 'test',
     };

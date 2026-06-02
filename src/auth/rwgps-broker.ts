@@ -1,16 +1,13 @@
 import { mintAppSessionToken, verifyAppSessionToken } from './session-token.js';
 import type { AppStateStore } from '../app/user-store.js';
 
-const DEFAULT_RWGPS_AUTHORIZE_URL = 'https://ridewithgps.com/oauth/authorize';
-const DEFAULT_RWGPS_TOKEN_URL = 'https://ridewithgps.com/oauth/token';
-
 export interface RwgpsBrokerConfig {
   clientId: string;
   clientSecret: string;
   redirectUri: string;
+  authorizeUrl: string;
+  tokenUrl: string;
   appSessionSecret: string;
-  authorizeUrl?: string;
-  tokenUrl?: string;
   appSessionTtlSeconds?: number;
 }
 
@@ -18,7 +15,7 @@ export interface BuildRwgpsAuthorizeUrlInput {
   clientId: string;
   redirectUri: string;
   stateToken: string;
-  authorizeUrl?: string;
+  authorizeUrl: string;
   scope?: string;
 }
 
@@ -49,7 +46,7 @@ export interface HandleRwgpsCallbackResult {
 }
 
 export function buildRwgpsAuthorizeUrl(input: BuildRwgpsAuthorizeUrlInput): string {
-  const url = new URL(input.authorizeUrl ?? DEFAULT_RWGPS_AUTHORIZE_URL);
+  const url = new URL(input.authorizeUrl);
   url.searchParams.set('client_id', input.clientId);
   url.searchParams.set('redirect_uri', input.redirectUri);
   url.searchParams.set('response_type', 'code');
@@ -74,7 +71,7 @@ export async function exchangeRwgpsAuthCode(
     redirect_uri: input.config.redirectUri,
   });
 
-  const response = await fetchImpl(input.config.tokenUrl ?? DEFAULT_RWGPS_TOKEN_URL, {
+  const response = await fetchImpl(input.config.tokenUrl, {
     method: 'POST',
     headers: {
       'content-type': 'application/x-www-form-urlencoded',
