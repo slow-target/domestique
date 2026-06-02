@@ -509,6 +509,8 @@
               <li><strong>API handlers:</strong> implemented endpoint-ready handlers to start the RWGPS link flow and complete OAuth callbacks.</li>
               <li><strong>Route wiring:</strong> implemented HTTP routing for <code>/ask</code>, <code>/telegram/webhook</code>, <code>/rwgps/link/start</code>, and <code>/rwgps/callback</code>.</li>
               <li><strong>Inbound URL today:</strong> use <code>/rwgps/callback</code> for OAuth completion; this is the only RWGPS inbound URL required right now.</li>
+              <li><strong>Callback UX:</strong> replace raw JSON callback output with a browser-friendly success/error page that tells the rider what happened and how to return to Telegram.</li>
+              <li><strong>Return flow:</strong> add callback-page actions to open Telegram chat, copy a suggested command, and retry link if the state token is invalid or expired.</li>
               <li><strong>RWGPS app registration:</strong> create or update RWGPS API client before Cognito federation work starts.</li>
               <li><strong>RWGPS event webhook:</strong> leave unset by default; add only when a notifications ingestion worker is implemented.</li>
               <li><strong>URL template to fill in:</strong> Dev application URL <code>https://api.problemsolver.co.uk/dev</code>, dev callback URL <code>https://api.problemsolver.co.uk/dev/rwgps/callback</code>; Prod application URL <code>https://api.problemsolver.co.uk/prod</code>, prod callback URL <code>https://api.problemsolver.co.uk/prod/rwgps/callback</code>.</li>
@@ -521,6 +523,23 @@
               <li><strong>Pre-prepare option:</strong> optionally enqueue context generation for latest or user-selected rides after link completion.</li>
             </ul>
             <div class="testable"><strong>Testable:</strong> authenticate and fetch a private RWGPS route through the brokered token flow.</div>
+          </article>
+
+          <article class="stage">
+            <div class="stage-head">
+              <h3>Stage 8.5<br />Web Prepare UX</h3>
+              <span class="badge">UX</span>
+            </div>
+            <p class="goal">Goal: make post-link ride preparation fluent in the browser without requiring manual <code>/prepare</code> command syntax.</p>
+            <ul>
+              <li><strong>Route picker:</strong> add an authenticated page that lists linked user RWGPS routes (newest first, searchable).</li>
+              <li><strong>Prepare form:</strong> add route selection, ride name suggestion, start datetime picker, and pace input.</li>
+              <li><strong>One-click prepare:</strong> submit through the same preparation pipeline used by CLI and Telegram.</li>
+              <li><strong>Status and summary:</strong> show preparation result in-page (distance, expected finish, prepared ride name).</li>
+              <li><strong>Telegram handoff:</strong> provide one-tap suggested activation commands such as <code>/ride &lt;name&gt; --start &lt;ISO&gt; --pace &lt;kmh&gt;</code>.</li>
+              <li><strong>User defaults:</strong> persist last-used start and pace defaults per user to reduce repeated input.</li>
+            </ul>
+            <div class="testable"><strong>Testable:</strong> link RWGPS in browser, pick a route, set start and pace, click Prepare, then activate from Telegram without manually composing <code>/prepare</code>.</div>
           </article>
 
           <article class="stage">
@@ -631,6 +650,8 @@
               <li><strong>Controls:</strong> are there control cutoffs or only a target average speed?</li>
               <li><strong>Bedrock unblock status:</strong> when will AWS support clear Anthropic FTU authorization for this account or org?</li>
               <li><strong>Telegram bot IDs:</strong> confirm and record numeric bot IDs per environment after first deploy by checking <code>/about</code> output.</li>
+              <li><strong>Callback UX action order:</strong> should success/error pages prioritize "Open Telegram" or "Prepare in web" as the primary CTA?</li>
+              <li><strong>Web prepare auth boundary:</strong> should browser prepare require only app session token, or also a short-lived CSRF/session cookie layer?</li>
             </ul>
           </article>
         </div>
