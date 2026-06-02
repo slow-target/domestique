@@ -1,6 +1,9 @@
 name: Deploy
 
 "on":
+  push:
+    branches:
+      - main
   workflow_dispatch:
     inputs:
       environment:
@@ -19,7 +22,7 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    environment: ${{ inputs.environment }}
+    environment: ${{ github.event_name == 'push' && 'dev' || inputs.environment }}
 
     steps:
       - name: Checkout
@@ -78,7 +81,6 @@ jobs:
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
           BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
           DOMESTIQUE_ENV: ${{ vars.DOMESTIQUE_ENV }}
-          AWS_REGION: ${{ vars.AWS_REGION }}
           DOMESTIQUE_AWS_REGION: ${{ vars.DOMESTIQUE_AWS_REGION }}
           DOMESTIQUE_APP_STATE_TABLE: ${{ vars.DOMESTIQUE_APP_STATE_TABLE }}
           RWGPS_REDIRECT_URI: ${{ vars.RWGPS_REDIRECT_URI }}
@@ -99,7 +101,6 @@ jobs:
               "OPENAI_MODEL": "${OPENAI_MODEL}",
               "BEDROCK_MODEL_ID": "${BEDROCK_MODEL_ID}",
               "DOMESTIQUE_ENV": "${DOMESTIQUE_ENV}",
-              "AWS_REGION": "${AWS_REGION}",
               "DOMESTIQUE_AWS_REGION": "${DOMESTIQUE_AWS_REGION}",
               "DOMESTIQUE_APP_STATE_TABLE": "${DOMESTIQUE_APP_STATE_TABLE}",
               "RWGPS_REDIRECT_URI": "${RWGPS_REDIRECT_URI}",
