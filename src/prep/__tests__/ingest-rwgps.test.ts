@@ -62,4 +62,30 @@ describe('ingestRwgps', () => {
 
     vi.unstubAllGlobals();
   });
+
+  it('throws with helpful message for private routes', async () => {
+    const mockResponse = {
+      errors: [
+        {
+          error_code: 'not_public',
+          error_message: 'This asset is private. Login or contact the owner about making it public.',
+        },
+      ],
+      meta: { api_version: 3 },
+    };
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue({
+        ok: true,
+        json: () => Promise.resolve(mockResponse),
+      }),
+    );
+
+    await expect(ingestRwgps(55448567, 'public-token')).rejects.toThrow(
+      'Route 55448567 is private on RWGPS. Authenticate with /link first to access your own routes.',
+    );
+
+    vi.unstubAllGlobals();
+  });
 });

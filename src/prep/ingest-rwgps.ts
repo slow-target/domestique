@@ -36,7 +36,20 @@ export async function ingestRwgps(
     );
   }
 
-  const data = (await res.json()) as RwgpsRouteResponse;
+  const data = (await res.json()) as RwgpsRouteResponse & {
+    errors?: Array<{ error_code: string; error_message: string }>;
+  };
+
+  if (data.errors && data.errors.length > 0) {
+    const firstError = data.errors[0];
+    if (firstError?.error_code === 'not_public') {
+      throw new Error(
+        `Route ${routeId} is private on RWGPS. Authenticate with /link first to access your own routes.`,
+      );
+    }
+    throw new Error(`RWGPS API error: ${firstError?.error_message ?? 'unknown error'} for route ${routeId}`);
+  }
+
   const trackPoints = data.route?.track_points;
 
   if (!trackPoints || trackPoints.length === 0) {
@@ -61,5 +74,5 @@ export function parseRwgpsUrl(url: string): number {
   if (!match) {
     throw new Error(`Not a valid RWGPS route URL: ${url}`);
   }
-  return parseInt(match[1] as string, 10);
+  return Number.parseInt(match[1], 10);
 }

@@ -115,10 +115,13 @@ export async function handlePrepareCommand(input: PrepareCommandInput): Promise<
       rideName,
     });
 
-    await respond(
-      input,
-      `Failed to prepare route ${routeId}. Confirm route access and retry. If needed, run /link again.`,
-    );
+    const errorMsg = error instanceof Error ? error.message : String(error);
+    const isPivateRoute = errorMsg.includes('is private');
+    const userMessage = isPivateRoute
+      ? `Route ${routeId} is private. Run /link to authenticate with your RWGPS account, then retry /prepare.`
+      : `Failed to prepare route ${routeId}. Confirm route access and retry. If needed, run /link again.`;
+
+    await respond(input, userMessage);
     return true;
   }
 }
