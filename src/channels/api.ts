@@ -2,6 +2,7 @@ import type { AskRideQuestionInput } from './types.js';
 import { createConsoleLogger, type AppLogger } from '../observability/logger.js';
 import { type AppStateStore } from '../app/user-store.js';
 import { createAppStateStoreFromEnv } from '../app/file-user-store.js';
+import { applyDetectedPreferenceUpdate } from './preferences.js';
 
 export interface AskApiRequest {
   ride: string;
@@ -50,6 +51,22 @@ export async function handleAskApi(
       rideName: body.ride,
       timestampIso: body.nowIso ?? new Date().toISOString(),
     });
+
+    if (body.userId) {
+      const preferenceUpdate = await applyDetectedPreferenceUpdate(
+        appStateStore,
+        body.userId,
+        body.text,
+        body.nowIso ?? new Date().toISOString(),
+      );
+      if (preferenceUpdate) {
+        logger.info('api.preference.updated', {
+          userId: body.userId,
+          responseStyle: preferenceUpdate.responseStyle,
+          hasInstructionNote: Boolean(preferenceUpdate.instructionNote),
+        });
+      }
+    }
 
     const answer = await askRideQuestion({
       userId: body.userId,

@@ -7,6 +7,7 @@ import {
   InMemoryRideSessionStore,
   type RideCommandDependencies,
 } from './ride-session.js';
+import { applyDetectedPreferenceUpdate } from './preferences.js';
 import { normalizeTelegramUpdate, parseRideName, sendTelegramMessage, type TelegramUpdate } from './telegram.js';
 import type { AskRideQuestionInput } from './types.js';
 
@@ -65,6 +66,22 @@ export async function handleTelegramWebhook(
       rideName: normalized.rideName,
       timestampIso: normalized.timestampIso,
     });
+
+    if (normalized.text) {
+      const preferenceUpdate = await applyDetectedPreferenceUpdate(
+        appStateStore,
+        actorId,
+        normalized.text,
+        normalized.timestampIso,
+      );
+      if (preferenceUpdate) {
+        logger.info('telegram.preference.updated', {
+          actorId,
+          responseStyle: preferenceUpdate.responseStyle,
+          hasInstructionNote: Boolean(preferenceUpdate.instructionNote),
+        });
+      }
+    }
 
     if (!normalized.text) {
       logger.info('telegram.update.no_text', { actorId, chatId: normalized.chatId });
