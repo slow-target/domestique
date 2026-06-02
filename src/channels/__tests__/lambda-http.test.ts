@@ -230,6 +230,30 @@ describe('lambda-http', () => {
     expect(response.body).toContain('state-for-user-claims-2');
   });
 
+  it('injects userId from principalId for REST API authorizers', async () => {
+    const handler = createLambdaHttpHandler({
+      botToken: 'token',
+      startRwgpsLinkApi: async ({ userId }) => ({
+        authorizeUrl: 'https://example.test/auth',
+        state: `state-for-${userId}`,
+      }),
+    });
+
+    const response = await handler({
+      path: '/rwgps/link/start',
+      httpMethod: 'POST',
+      body: JSON.stringify({}),
+      requestContext: {
+        authorizer: {
+          principalId: 'user-principal-1',
+        },
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('state-for-user-principal-1');
+  });
+
   it('supports API Gateway REST API v1 path and method fields', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',

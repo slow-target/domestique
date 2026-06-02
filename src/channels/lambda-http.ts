@@ -18,6 +18,7 @@ export interface ApiGatewayHttpEvent {
     stage?: string;
     requestId?: string;
     authorizer?: {
+      principalId?: string;
       jwt?: {
         claims?: Record<string, string | undefined>;
       };
@@ -123,7 +124,14 @@ function toApiGatewayResult(response: HttpRouterResponse): ApiGatewayHttpResult 
 function extractAuthorizerUserId(event: ApiGatewayHttpEvent): string | undefined {
   const claims = event.requestContext?.authorizer?.jwt?.claims;
   const legacyClaims = event.requestContext?.authorizer?.claims;
-  return claims?.sub ?? claims?.username ?? legacyClaims?.sub ?? legacyClaims?.username;
+  const principalId = event.requestContext?.authorizer?.principalId;
+  return (
+    claims?.sub ??
+    claims?.username ??
+    legacyClaims?.sub ??
+    legacyClaims?.username ??
+    principalId
+  );
 }
 
 function withAuthorizerUserId(path: string, body: unknown, userId: string | undefined): unknown {
