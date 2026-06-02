@@ -15,7 +15,8 @@
     "prepare:ride": "tsx cli/prepare.ts",
     "security:audit": "npm audit --audit-level=moderate",
     "security:prod": "npm audit --omit=dev --audit-level=moderate",
-    "security:scan": "npm run security:audit && npm run security:prod"
+    "security:scan": "npm run security:audit && npm run security:prod",
+    "commitlint": "commitlint --from HEAD~1 --to HEAD"
   },
   "keywords": [
     "cycling",
@@ -26,6 +27,8 @@
   "license": "UNLICENSED",
   "private": true,
   "devDependencies": {
+    "@commitlint/cli": "^21.0.2",
+    "@commitlint/config-conventional": "^21.0.2",
     "@eslint/js": "^10.0.1",
     "@types/node": "^25.6.0",
     "eslint": "^10.2.0",
