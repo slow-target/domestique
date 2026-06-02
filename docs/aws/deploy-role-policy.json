@@ -9,7 +9,7 @@
         "lambda:UpdateFunctionCode",
         "lambda:UpdateFunctionConfiguration"
       ],
-      "Resource": "arn:aws:lambda:eu-west-2:<AWS_ACCOUNT_ID>:function:<LAMBDA_FUNCTION_NAME>"
+      "Resource": "arn:aws:lambda:eu-west-2:563013134599:function:handler"
     },
     {
       "Sid": "ReadLambdaForSmokeChecks",
@@ -18,7 +18,7 @@
         "lambda:GetFunction",
         "lambda:ListVersionsByFunction"
       ],
-      "Resource": "arn:aws:lambda:eu-west-2:<AWS_ACCOUNT_ID>:function:<LAMBDA_FUNCTION_NAME>"
+      "Resource": "arn:aws:lambda:eu-west-2:563013134599:function:handler"
     },
     {
       "Sid": "CloudWatchLogsRead",
@@ -28,7 +28,7 @@
         "logs:GetLogEvents",
         "logs:FilterLogEvents"
       ],
-      "Resource": "arn:aws:logs:eu-west-2:<AWS_ACCOUNT_ID>:log-group:/aws/lambda/<LAMBDA_FUNCTION_NAME>:*"
+      "Resource": "arn:aws:logs:eu-west-2:563013134599:log-group:/aws/lambda/handler:*"
     }
   ]
 }
