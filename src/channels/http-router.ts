@@ -34,6 +34,8 @@ const JSON_HEADERS = {
   'access-control-allow-headers': 'content-type,authorization,x-correlation-id,x-request-id',
 };
 
+const TELEGRAM_WEBHOOK_PATHS = new Set(['/telegram/webhook', '/telegram/domestique/webhook']);
+
 export async function handleHttpRouter(
   request: HttpRouterRequest,
   deps: HttpRouterDependencies,
@@ -162,13 +164,12 @@ function getAllowedMethodsForPath(path: string): string[] | undefined {
     case '/health':
       return ['GET', 'HEAD'];
     case '/ask':
-    case '/telegram/webhook':
     case '/rwgps/link/start':
       return ['POST'];
     case '/rwgps/callback':
       return ['GET'];
     default:
-      return undefined;
+      return TELEGRAM_WEBHOOK_PATHS.has(path) ? ['POST'] : undefined;
   }
 }
 
@@ -212,7 +213,7 @@ async function routeKnownRequest(
     return ok(result, responseHeaders);
   }
 
-  if (method === 'POST' && request.path === '/telegram/webhook') {
+  if (method === 'POST' && TELEGRAM_WEBHOOK_PATHS.has(request.path)) {
     const update = parseJsonBody<TelegramUpdate>(request.body);
     await handleTelegramWebhook(update, {
       botToken: deps.botToken,

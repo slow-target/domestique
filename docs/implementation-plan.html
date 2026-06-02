@@ -437,6 +437,7 @@
               <li><strong>Bedrock fallback:</strong> fallback adapter path remains in place for re-enable once Anthropic FTU authorization is resolved.</li>
               <li><strong>Prompt assembly:</strong> completed in <code>src/agent/system-prompt.ts</code>.</li>
               <li><strong>First tools:</strong> implemented pace check, nearby lookup, and schedule lookup under <code>src/agent/tools/</code>.</li>
+              <li><strong>Pace guardrail:</strong> the pace tool now flags estimates as unreliable when the rider position snaps more than 2 km away from the route.</li>
               <li><strong>Ride-context orchestration:</strong> implemented deterministic and live-tool execution paths, plus ride-name context loading helpers.</li>
               <li><strong>Test coverage:</strong> provider, tool, context store, and ride-agent tests are in place and passing.</li>
               <li><strong>Remaining integration:</strong> wire channel entrypoints to the live-tool ride-agent path and validate a real OpenAI-backed flow.</li>
@@ -458,7 +459,8 @@
               <li><strong>Entrypoint:</strong> concrete deployable Lambda <code>handler</code> export in <code>src/channels/lambda-entrypoint.ts</code> built from environment configuration.</li>
               <li><strong>Gateway compatibility:</strong> adapter supports both HTTP API v2 and REST API v1 event shapes.</li>
               <li><strong>Health check:</strong> shared router now exposes <code>GET /health</code> for readiness and deployment smoke checks.</li>
-              <li><strong>Webhook URLs (locked):</strong> <code>https://api.problemsolver.co.uk/dev/telegram/webhook</code> and <code>https://api.problemsolver.co.uk/prod/telegram/webhook</code>.</li>
+              <li><strong>Webhook path (preferred):</strong> <code>/telegram/domestique/webhook</code>, with <code>/telegram/webhook</code> kept as a compatibility alias during rollout.</li>
+              <li><strong>Webhook URLs (locked):</strong> <code>https://api.problemsolver.co.uk/dev/telegram/domestique/webhook</code> and <code>https://api.problemsolver.co.uk/prod/telegram/domestique/webhook</code>.</li>
               <li><strong>Domain strategy:</strong> use custom domain <code>api.problemsolver.co.uk</code> backed by API Gateway custom domain + TLS certificate.</li>
               <li><strong>Ride context loading:</strong> initialize context on cold start.</li>
               <li><strong>Rider flow:</strong> live location plus voice question becomes an agent answer.</li>

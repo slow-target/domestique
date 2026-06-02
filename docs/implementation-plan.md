@@ -87,7 +87,7 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 
 - [ ] `src/agent/agent.ts` — AWS Bedrock client (`@aws-sdk/client-bedrock-runtime`) with tool-use, loads ride context
 - [ ] `src/agent/system-prompt.ts` — dynamic prompt builder from context metadata
-- [ ] `src/agent/tools/pace.ts` — `pace_check` tool: snap position, calc time in hand
+- [x] `src/agent/tools/pace.ts` — `pace_check` tool: snap position, calc time in hand, and flag off-route estimates when the rider is materially away from the route
 - [ ] `src/agent/tools/nearby.ts` — `nearby` tool: query services by category/radius/direction
 - [ ] `src/agent/tools/schedule.ts` — `schedule` tool: upcoming controls and timing
 - [ ] Integration test: mock GPS position + message → verify agent response includes time in hand
@@ -106,6 +106,7 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 - [x] `src/channels/lambda-http.ts` — API Gateway/Lambda adapter routing `/ask`, Telegram webhook, and RWGPS auth endpoints
 - [x] `src/channels/lambda-entrypoint.ts` — concrete deployable Lambda `handler` created from environment configuration
 - [x] Lambda adapter supports both API Gateway HTTP API (v2) and REST API (v1) event shapes
+- [x] Preferred Telegram webhook path is `/telegram/domestique/webhook`, with `/telegram/webhook` kept as a compatibility alias during rollout
 - [x] Add `GET /health` endpoint for deployment readiness checks through the shared Lambda router
 - [ ] Create Telegram bot via @BotFather, store token in `.env`
 - [ ] AWS CDK or SAM template for Lambda + API Gateway

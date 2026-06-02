@@ -89,6 +89,19 @@ describe('agent tools', () => {
 
     expect(result.snappedKm).toBeCloseTo(50, 2);
     expect(result.timeInHandMinutes).toBe(10);
+    expect(result.isOffRoute).toBe(false);
+  });
+
+  it('flags pace estimates when the rider is materially off route', () => {
+    const result = paceCheck(
+      sampleContext,
+      { lat: 52, lon: -1 },
+      '2026-04-19T09:50:00.000Z',
+    );
+
+    expect(result.isOffRoute).toBe(true);
+    expect(result.guardrailReason).toContain('pace estimate may be unreliable');
+    expect(result.distanceFromRouteKm).toBeGreaterThan(2);
   });
 
   it('returns nearby services ahead of rider by default', () => {

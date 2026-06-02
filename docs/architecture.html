@@ -417,6 +417,7 @@
         </p>
         <nav class="nav-pills" aria-label="Documentation pages">
           <a class="pill active" href="./architecture.html">Architecture</a>
+          <a class="pill" href="./cicd.html">CI/CD</a>
           <a class="pill" href="./auth-flow.html">Auth flow</a>
           <a class="pill" href="./implementation-plan.html">Implementation plan</a>
         </nav>
@@ -448,6 +449,7 @@
             <ul>
               <li>The prep pipeline is deterministic by design: route in, context out.</li>
               <li>The live runtime is stateful: latest position, user preferences, ride state, and linked RWGPS account data.</li>
+              <li>The delivery pipeline lives on the dedicated <a href="./cicd.html">CI/CD page</a> and separates current GitHub Actions checks from the target deploy path.</li>
               <li>The detailed RWGPS linking and session token exchange lives on the dedicated <a href="./auth-flow.html">auth flow page</a>.</li>
             </ul>
           </aside>
@@ -503,7 +505,7 @@
             shared agent and tools to answer with current pace, nearby services, schedule context, or future weather/search data.
           </p>
           <ul>
-            <li>Shared HTTP router handles `/ask`, `/telegram/webhook`, `/rwgps/link/start`, `/rwgps/callback`, and `/health`.</li>
+            <li>Shared HTTP router handles `/ask`, `/telegram/domestique/webhook` with `/telegram/webhook` compatibility, `/rwgps/link/start`, `/rwgps/callback`, and `/health`.</li>
             <li>Lambda adapter normalizes API Gateway v1 and v2 events before routing.</li>
             <li>Per-user persistence stores preferences, history, linked account data, and active ride state.</li>
             <li>Structured logging carries request and user correlation IDs through ingress and handler logic.</li>

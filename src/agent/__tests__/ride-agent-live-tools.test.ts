@@ -96,6 +96,7 @@ describe('answerRideQuestionWithClientLiveTools', () => {
     expect(pace).toMatchObject({
       snappedKm: 50,
       timeInHandMinutes: 10,
+      isOffRoute: false,
     });
   });
 });

@@ -99,6 +99,34 @@ describe('http-router', () => {
     expect(sent[0]?.text).toContain('Ride context cleared');
   });
 
+  it('routes namespaced telegram webhook requests', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/telegram/domestique/webhook',
+        body: {
+          update_id: 2,
+          message: {
+            date: 1_717_000_001,
+            chat: { id: 456 },
+            text: '/ride clear',
+          },
+        },
+      },
+      {
+        botToken: 'token',
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(sent[0]?.text).toContain('Ride context cleared');
+  });
+
   it('routes RWGPS start and callback endpoints', async () => {
     const start = await handleHttpRouter(
       {
@@ -243,6 +271,21 @@ describe('http-router', () => {
     expect(response.statusCode).toBe(405);
     expect(response.headers?.allow).toBe('POST,OPTIONS');
     expect(response.body).toContain('method not allowed');
+  });
+
+  it('returns 405 for namespaced telegram webhook with wrong method', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'GET',
+        path: '/telegram/domestique/webhook',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(405);
+    expect(response.headers?.allow).toBe('POST,OPTIONS');
   });
 
   it('returns 405 with health allow header when method is invalid', async () => {

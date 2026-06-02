@@ -1,0 +1,638 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Domestique CI/CD</title>
+    <style>
+      :root {
+        --bg: #f6f1e8;
+        --panel: rgba(255, 252, 246, 0.92);
+        --panel-strong: #fffdf9;
+        --ink: #17241f;
+        --muted: #5b6a63;
+        --line: rgba(23, 36, 31, 0.12);
+        --accent: #1f6b52;
+        --accent-soft: rgba(31, 107, 82, 0.12);
+        --accent-warm: #c96d2d;
+        --accent-warm-soft: rgba(201, 109, 45, 0.12);
+        --shadow: 0 18px 40px rgba(52, 58, 50, 0.08);
+        --radius: 22px;
+        --radius-sm: 14px;
+        --max: 1200px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+        background:
+          radial-gradient(circle at top left, rgba(201, 109, 45, 0.14), transparent 30%),
+          radial-gradient(circle at top right, rgba(31, 107, 82, 0.18), transparent 24%),
+          linear-gradient(180deg, #f8f4ec 0%, #f2ede2 100%);
+      }
+
+      a {
+        color: inherit;
+        text-decoration-color: rgba(31, 107, 82, 0.35);
+        text-underline-offset: 3px;
+      }
+
+      .page {
+        width: min(calc(100% - 32px), var(--max));
+        margin: 0 auto;
+        padding: 32px 0 56px;
+      }
+
+      .hero {
+        position: relative;
+        overflow: hidden;
+        padding: 34px;
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        background:
+          linear-gradient(145deg, rgba(255, 255, 255, 0.75), rgba(255, 248, 239, 0.9)),
+          linear-gradient(90deg, rgba(31, 107, 82, 0.06), rgba(201, 109, 45, 0.06));
+        box-shadow: var(--shadow);
+      }
+
+      .hero::after {
+        content: "";
+        position: absolute;
+        inset: auto -80px -120px auto;
+        width: 260px;
+        height: 260px;
+        border-radius: 999px;
+        background: radial-gradient(circle, rgba(31, 107, 82, 0.14), transparent 70%);
+      }
+
+      .eyebrow,
+      .pill,
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font: 600 0.88rem/1.1 "Avenir Next", "Segoe UI", sans-serif;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .eyebrow,
+      .badge {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .badge.warm {
+        background: var(--accent-warm-soft);
+        color: var(--accent-warm);
+      }
+
+      .pill {
+        background: rgba(255, 255, 255, 0.78);
+        border: 1px solid var(--line);
+        text-decoration: none;
+      }
+
+      .pill.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-weight: 700;
+      }
+
+      h1 {
+        margin-top: 18px;
+        max-width: 11ch;
+        font-size: clamp(2.5rem, 6vw, 4.7rem);
+        line-height: 0.96;
+        letter-spacing: -0.04em;
+      }
+
+      h2 {
+        font-size: clamp(1.5rem, 3vw, 2.2rem);
+        letter-spacing: -0.03em;
+      }
+
+      h3 {
+        font-size: 1.18rem;
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      .hero-copy,
+      .lede,
+      .small,
+      .muted {
+        color: var(--muted);
+      }
+
+      .hero-copy,
+      .lede,
+      .small {
+        line-height: 1.65;
+      }
+
+      .hero-copy {
+        max-width: 76ch;
+        margin-top: 18px;
+        font-size: 1.05rem;
+      }
+
+      .nav-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 24px;
+      }
+
+      .section,
+      .section-grid,
+      .two-up,
+      .three-up,
+      .metric-grid {
+        display: grid;
+        gap: 18px;
+      }
+
+      .section {
+        margin-top: 24px;
+      }
+
+      .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+
+      .section-header p {
+        max-width: 74ch;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .section-grid,
+      .three-up,
+      .metric-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .two-up {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .card,
+      .panel,
+      .callout,
+      .canvas-card {
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--panel);
+        box-shadow: var(--shadow);
+        backdrop-filter: blur(8px);
+      }
+
+      .callout {
+        background: var(--panel-strong);
+      }
+
+      ul,
+      ol {
+        margin: 16px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        position: relative;
+        margin-top: 10px;
+        padding-left: 20px;
+        line-height: 1.55;
+      }
+
+      li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.72em;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--accent);
+        transform: translateY(-50%);
+      }
+
+      .metric {
+        padding: 16px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.62);
+      }
+
+      .metric strong {
+        display: block;
+        font: 700 1.4rem/1.1 "Avenir Next", "Segoe UI", sans-serif;
+        letter-spacing: -0.03em;
+      }
+
+      .metric span {
+        display: block;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.45;
+      }
+
+      .canvas-card {
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .canvas-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        gap: 12px;
+        padding: 22px 22px 12px;
+      }
+
+      .canvas-wrap {
+        padding: 0 10px 14px;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 18px;
+        background:
+          radial-gradient(circle at 10% 0%, rgba(31, 107, 82, 0.06), transparent 28%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(251, 247, 241, 0.96));
+      }
+
+      .code-block {
+        margin-top: 16px;
+        padding: 16px;
+        overflow-x: auto;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(23, 36, 31, 0.08);
+        background: #f7f2e8;
+        color: #20322b;
+        font: 500 0.94rem/1.55 "SFMono-Regular", "Menlo", monospace;
+      }
+
+      @media (max-width: 960px) {
+        .section-grid,
+        .two-up,
+        .three-up,
+        .metric-grid {
+          grid-template-columns: 1fr;
+        }
+
+        .section-header,
+        .canvas-head {
+          flex-direction: column;
+          align-items: start;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .page {
+          width: min(calc(100% - 20px), var(--max));
+          padding-top: 18px;
+        }
+
+        .hero,
+        .card,
+        .panel,
+        .callout,
+        .canvas-card {
+          padding: 18px;
+          border-radius: 20px;
+        }
+
+        .canvas-head {
+          padding: 18px 18px 10px;
+        }
+
+        .canvas-wrap {
+          padding: 0 8px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <span class="eyebrow">Delivery systems</span>
+        <h1>CI now, CD later, and the gap in between.</h1>
+        <p class="hero-copy">
+          Domestique already has real GitHub Actions automation for code health and dependency risk, but it does not
+          yet have automated packaging, environment promotion, or deploy-time smoke checks. This page documents the
+          current GitHub pipeline exactly as it exists in the repo and the target path to a safer AWS-native delivery flow.
+        </p>
+        <nav class="nav-pills" aria-label="Documentation pages">
+          <a class="pill" href="./architecture.html">Architecture</a>
+          <a class="pill active" href="./cicd.html">CI/CD</a>
+          <a class="pill" href="./auth-flow.html">Auth flow</a>
+          <a class="pill" href="./implementation-plan.html">Implementation plan</a>
+        </nav>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <div>
+            <h2>Current pipeline</h2>
+            <p>The current state is real CI with no automatic delivery step.</p>
+          </div>
+        </div>
+        <div class="metric-grid">
+          <article class="metric">
+            <strong>2</strong>
+            <span>GitHub Actions workflows: one for code quality, one for security checks.</span>
+          </article>
+          <article class="metric">
+            <strong>3</strong>
+            <span>Core CI checks on every PR and push to main: lint, test, build.</span>
+          </article>
+          <article class="metric">
+            <strong>0</strong>
+            <span>Automated deploy jobs today: no package, no promote, no release gate, no post-deploy smoke test.</span>
+          </article>
+        </div>
+      </section>
+
+      <section class="section">
+        <article class="canvas-card">
+          <div class="canvas-head">
+            <div>
+              <h2>Current CI flow</h2>
+              <p class="small muted">This diagram reflects the two workflows currently present under <code>.github/workflows</code>.</p>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="current-cicd-canvas" width="1200" height="640" aria-label="Current CI pipeline diagram"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <section class="section two-up">
+        <article class="card">
+          <span class="badge">As is</span>
+          <h2 style="margin-top: 12px;">What happens now</h2>
+          <ul>
+            <li><strong>CI workflow:</strong> runs on pull requests and pushes to <code>main</code>.</li>
+            <li><strong>Node version:</strong> GitHub Actions uses Node 22 with npm cache enabled.</li>
+            <li><strong>Build health:</strong> <code>npm ci</code>, <code>npm run lint</code>, <code>npm test</code>, and <code>npm run build</code>.</li>
+            <li><strong>Security workflow:</strong> runs <code>npm run security:audit</code> and <code>npm run security:prod</code>.</li>
+            <li><strong>Dependency review:</strong> PR-only dependency review action checks incoming dependency changes.</li>
+            <li><strong>Delivery gap:</strong> releases and AWS deployment are still manual operator work.</li>
+          </ul>
+        </article>
+
+        <article class="callout">
+          <span class="badge warm">Meaning</span>
+          <h2 style="margin-top: 12px;">Why this is useful but incomplete</h2>
+          <ul>
+            <li>The repo already blocks obvious regressions before or during merge.</li>
+            <li>Security scanning is routine, not optional, which is the right baseline for auth and persistence work.</li>
+            <li>The pipeline stops before packaging infrastructure, publishing artifacts, updating Lambda, or verifying the live endpoints.</li>
+            <li>That means release confidence still depends on manual discipline outside GitHub Actions.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section">
+        <article class="canvas-card">
+          <div class="canvas-head">
+            <div>
+              <h2>Target CI/CD flow</h2>
+              <p class="small muted">This is the delivery shape Domestique should grow into once the AWS deployment path is formalized.</p>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="target-cicd-canvas" width="1200" height="760" aria-label="Target CI/CD pipeline diagram"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <section class="section three-up">
+        <article class="card">
+          <h3>Stage 1: PR confidence</h3>
+          <p class="lede">Keep the existing PR checks and treat them as required merge gates.</p>
+          <ul>
+            <li>Lint, tests, build, and dependency review stay mandatory.</li>
+            <li>Security audit failures should block merges when severity crosses the agreed threshold.</li>
+            <li>Artifact packaging should be validated before merge even if deploy is not yet automatic.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Stage 2: Dev deployment</h3>
+          <p class="lede">After merge to <code>main</code>, build once and deploy automatically to the dev stage.</p>
+          <ul>
+            <li>Package Lambda code and infrastructure inputs once per successful main build.</li>
+            <li>Deploy to the <code>dev</code> stage under <code>api.problemsolver.co.uk/dev</code>.</li>
+            <li>Run smoke checks against <code>/health</code>, <code>/ask</code>, and the Telegram webhook path.</li>
+          </ul>
+        </article>
+
+        <article class="card">
+          <h3>Stage 3: Prod promotion</h3>
+          <p class="lede">Promote the already-validated build artifact rather than rebuilding independently for prod.</p>
+          <ul>
+            <li>Require an explicit approval gate or protected environment approval.</li>
+            <li>Promote the same artifact to <code>prod</code> under <code>api.problemsolver.co.uk/prod</code>.</li>
+            <li>Run post-deploy smoke tests and webhook registration checks before declaring release success.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section two-up">
+        <article class="panel">
+          <h2>Guardrails we want in CD</h2>
+          <ul>
+            <li><strong>Single-build promotion:</strong> build once, promote the same package to dev and prod.</li>
+            <li><strong>Environment isolation:</strong> separate dev and prod secrets, domains, webhook config, and RWGPS callback values.</li>
+            <li><strong>Health-first release:</strong> every deployment should prove <code>GET /health</code> before promotion completes.</li>
+            <li><strong>Webhook verification:</strong> deploy should confirm the configured Telegram webhook path is the namespaced route.</li>
+            <li><strong>Rollback path:</strong> the pipeline should support quick rollback to the last known-good Lambda version or stack state.</li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <h2>What is still missing</h2>
+          <ul>
+            <li>Infrastructure as code for Lambda, API Gateway, custom domain, and stage mappings.</li>
+            <li>Artifact packaging and storage for reproducible promotions.</li>
+            <li>GitHub environment configuration for dev and prod secrets.</li>
+            <li>Automated smoke tests that hit live AWS endpoints after deploy.</li>
+            <li>A deployment job that updates Telegram webhook registration during environment rollout.</li>
+          </ul>
+          <pre class="code-block">Current repo automation
+PR / push -> CI checks -> Security checks
+
+Target delivery automation
+PR -> required checks
+main -> package artifact -> deploy dev -> smoke test -> approve -> promote prod -> smoke test</pre>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      function fitCanvas(canvas, logicalWidth, logicalHeight) {
+        const ratio = window.devicePixelRatio || 1;
+        const bounds = canvas.getBoundingClientRect();
+        const width = Math.max(320, Math.floor(bounds.width || logicalWidth));
+        const height = Math.round((logicalHeight / logicalWidth) * width);
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        canvas.style.height = `${height}px`;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        return { ctx, width, height };
+      }
+
+      function roundRectPath(ctx, x, y, width, height, radius) {
+        const r = Math.min(radius, width / 2, height / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + width, y, x + width, y + height, r);
+        ctx.arcTo(x + width, y + height, x, y + height, r);
+        ctx.arcTo(x, y + height, x, y, r);
+        ctx.arcTo(x, y, x + width, y, r);
+        ctx.closePath();
+      }
+
+      function drawBox(ctx, spec) {
+        roundRectPath(ctx, spec.x, spec.y, spec.width, spec.height, 18);
+        ctx.fillStyle = spec.fill;
+        ctx.strokeStyle = spec.stroke;
+        ctx.lineWidth = 1;
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = spec.kicker;
+        ctx.font = '600 13px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.fillText(spec.title, spec.x + 16, spec.y + 24);
+        ctx.fillStyle = '#17241f';
+        ctx.font = '500 13px "Avenir Next", "Segoe UI", sans-serif';
+        spec.lines.forEach((line, index) => {
+          ctx.fillText(line, spec.x + 16, spec.y + 50 + index * 18);
+        });
+      }
+
+      function drawArrow(ctx, fromX, fromY, toX, toY, label, color) {
+        const head = 8;
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(fromX, fromY);
+        ctx.lineTo(toX, toY);
+        ctx.stroke();
+        const angle = Math.atan2(toY - fromY, toX - fromX);
+        ctx.beginPath();
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(toX - head * Math.cos(angle - Math.PI / 6), toY - head * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(toX - head * Math.cos(angle + Math.PI / 6), toY - head * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+        if (label) {
+          const lx = (fromX + toX) / 2;
+          const ly = (fromY + toY) / 2 - 10;
+          ctx.fillStyle = '#486057';
+          ctx.font = '500 12px "Avenir Next", "Segoe UI", sans-serif';
+          ctx.fillText(label, lx - ctx.measureText(label).width / 2, ly);
+        }
+      }
+
+      function drawCurrent() {
+        const canvas = document.getElementById('current-cicd-canvas');
+        const { ctx, width, height } = fitCanvas(canvas, 1200, 640);
+        ctx.clearRect(0, 0, width, height);
+
+        const green = { fill: 'rgba(31, 107, 82, 0.09)', stroke: 'rgba(31, 107, 82, 0.18)', kicker: '#1f6b52' };
+        const warm = { fill: 'rgba(201, 109, 45, 0.1)', stroke: 'rgba(201, 109, 45, 0.18)', kicker: '#c96d2d' };
+        const neutral = { fill: 'rgba(255,255,255,0.72)', stroke: 'rgba(23,36,31,0.12)', kicker: '#385248' };
+
+        drawBox(ctx, { x: 36, y: 76, width: 180, height: 110, title: 'GitHub event', lines: ['pull request', 'push to main'], ...neutral });
+        drawBox(ctx, { x: 280, y: 46, width: 220, height: 150, title: 'CI workflow', lines: ['checkout', 'setup-node 22', 'npm ci', 'lint -> test -> build'], ...green });
+        drawBox(ctx, { x: 280, y: 250, width: 220, height: 170, title: 'Security workflow', lines: ['checkout', 'setup-node 22', 'npm ci', 'audit all deps', 'audit prod deps', 'dependency review on PR'], ...warm });
+        drawBox(ctx, { x: 564, y: 76, width: 220, height: 110, title: 'GitHub checks', lines: ['status checks on PR', 'status checks on main'], ...neutral });
+        drawBox(ctx, { x: 848, y: 76, width: 240, height: 110, title: 'Current endpoint', lines: ['human deploy steps', 'manual AWS release'], ...warm });
+
+        drawArrow(ctx, 216, 126, 280, 121, 'fan out', '#486057');
+        drawArrow(ctx, 216, 136, 280, 326, '', '#486057');
+        drawArrow(ctx, 500, 121, 564, 121, 'checks', '#1f6b52');
+        drawArrow(ctx, 500, 326, 564, 131, 'security status', '#c96d2d');
+        drawArrow(ctx, 784, 131, 848, 131, 'no auto deploy', '#486057');
+
+        ctx.fillStyle = '#5b6a63';
+        ctx.font = '500 13px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.fillText('There is no package, deploy, smoke test, or promotion job in the repo yet.', 36, height - 36);
+      }
+
+      function drawTarget() {
+        const canvas = document.getElementById('target-cicd-canvas');
+        const { ctx, width, height } = fitCanvas(canvas, 1200, 760);
+        ctx.clearRect(0, 0, width, height);
+
+        const green = { fill: 'rgba(31, 107, 82, 0.09)', stroke: 'rgba(31, 107, 82, 0.18)', kicker: '#1f6b52' };
+        const warm = { fill: 'rgba(201, 109, 45, 0.1)', stroke: 'rgba(201, 109, 45, 0.18)', kicker: '#c96d2d' };
+        const neutral = { fill: 'rgba(255,255,255,0.72)', stroke: 'rgba(23,36,31,0.12)', kicker: '#385248' };
+
+        drawBox(ctx, { x: 40, y: 88, width: 170, height: 96, title: 'Pull request', lines: ['branch changes', 'review intent'], ...neutral });
+        drawBox(ctx, { x: 260, y: 56, width: 210, height: 156, title: 'Required checks', lines: ['lint', 'tests', 'build', 'security scans', 'dependency review'], ...green });
+        drawBox(ctx, { x: 520, y: 88, width: 170, height: 96, title: 'Merge to main', lines: ['approved PR', 'green checks'], ...neutral });
+        drawBox(ctx, { x: 740, y: 56, width: 220, height: 156, title: 'Build artifact', lines: ['package Lambda', 'capture infra inputs', 'single versioned artifact'], ...green });
+        drawBox(ctx, { x: 1000, y: 88, width: 160, height: 96, title: 'Deploy dev', lines: ['API / Lambda', 'dev secrets'], ...warm });
+
+        drawBox(ctx, { x: 180, y: 336, width: 220, height: 156, title: 'Dev smoke tests', lines: ['GET /health', 'POST /ask', 'webhook path check'], ...neutral });
+        drawBox(ctx, { x: 470, y: 336, width: 220, height: 156, title: 'Approval gate', lines: ['protected env', 'manual promote decision'], ...warm });
+        drawBox(ctx, { x: 760, y: 336, width: 220, height: 156, title: 'Promote prod', lines: ['same artifact', 'prod secrets', 'no rebuild'], ...green });
+        drawBox(ctx, { x: 470, y: 566, width: 220, height: 132, title: 'Post-deploy checks', lines: ['GET /health', 'prod smoke test', 'webhook verification'], ...neutral });
+
+        drawArrow(ctx, 210, 136, 260, 136, 'run CI', '#486057');
+        drawArrow(ctx, 470, 136, 520, 136, 'merge gate', '#1f6b52');
+        drawArrow(ctx, 690, 136, 740, 136, 'package once', '#486057');
+        drawArrow(ctx, 960, 136, 1000, 136, 'release dev', '#c96d2d');
+        drawArrow(ctx, 1080, 184, 290, 336, 'smoke', '#486057');
+        drawArrow(ctx, 400, 414, 470, 414, 'ready to promote', '#1f6b52');
+        drawArrow(ctx, 690, 414, 760, 414, 'approved', '#c96d2d');
+        drawArrow(ctx, 870, 492, 580, 566, 'verify prod', '#486057');
+
+        ctx.fillStyle = '#5b6a63';
+        ctx.font = '500 13px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.fillText('Target principle: merge confidence, single-build promotion, environment-specific deploy, then live verification.', 40, height - 34);
+      }
+
+      drawCurrent();
+      drawTarget();
+      window.addEventListener('resize', () => {
+        drawCurrent();
+        drawTarget();
+      });
+    </script>
+  </body>
+</html>
