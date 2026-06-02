@@ -77,9 +77,31 @@ export async function handlePrepareCommand(input: PrepareCommandInput): Promise<
   const user = await input.appStateStore.getUser(input.actorId);
   const authToken = user?.rwgps.accessToken ?? user?.rwgps.apiKey ?? process.env.RWGPS_AUTH_TOKEN;
   if (!authToken) {
+    input.logger?.info('telegram.prepare.no_token', {
+      actorId: input.actorId,
+      hasUser: !!user,
+      hasAccessToken: !!user?.rwgps.accessToken,
+      hasApiKey: !!user?.rwgps.apiKey,
+      hasEnvToken: !!process.env.RWGPS_AUTH_TOKEN,
+    });
     await respond(input, 'No RWGPS token found for your account. Run /link first, then retry /prepare.');
     return true;
   }
+
+  let tokenSource: string;
+  if (user?.rwgps.accessToken) {
+    tokenSource = 'user_oauth';
+  } else if (user?.rwgps.apiKey) {
+    tokenSource = 'user_apikey';
+  } else {
+    tokenSource = 'environment';
+  }
+
+  input.logger?.info('telegram.prepare.using_token', {
+    actorId: input.actorId,
+    tokenSource,
+    routeId,
+  });
 
   const rideName = normalizeRideName(args.rideName ?? `rwgps-${routeId}`);
   const prepareFromRwgps = input.prepareFromRwgps ?? defaultPrepareFromRwgps;

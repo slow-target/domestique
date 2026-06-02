@@ -20,6 +20,15 @@ export type {
   RwgpsLinkStartApiResponse,
 };
 
+interface RwgpsRoute {
+  id: number;
+  name: string;
+}
+
+interface RwgpsUserRoutesResponse {
+  routes: RwgpsRoute[];
+}
+
 export interface RwgpsCallbackApiRequest {
   code: string;
   state: string;
@@ -157,14 +166,41 @@ async function notifyTelegramLinkSuccess(
 
   const sendMessage = options.sendMessage ?? sendTelegramMessage;
   try {
+    const accessToken = user?.rwgps.accessToken;
+    let routesList = '';
+
+    if (accessToken) {
+      try {
+        const routes = await fetchRwgpsUserRoutes(accessToken);
+        const recentRoutes = routes.slice(0, 5);
+        if (recentRoutes.length > 0) {
+          routesList =
+            '\n\nYour recent routes:\n' +
+            recentRoutes
+              .map((r) => `  • ${r.name} (ID: ${r.id})`)
+              .join('\n');
+        }
+      } catch (routeError) {
+        options.logger.error('rwgps.oauth.fetch_routes_failed', routeError, {
+          requestId: options.requestId,
+          userId,
+        });
+      }
+    }
+
+    const text =
+      'RWGPS account linked successfully. You can now run /prepare <route-id-or-url> --start <ISO> --pace <kmh>.' +
+      routesList;
+
     await sendMessage(botToken, {
       chatId,
-      text: 'RWGPS account linked successfully. You can now run /prepare <route-id-or-url> --start <ISO> --pace <kmh>.',
+      text,
     });
     options.logger.info('rwgps.oauth.telegram_notified', {
       requestId: options.requestId,
       userId,
       chatId,
+      routesCount: routesList ? Math.min(5, routesList.split('\n').length - 2) : 0,
     });
   } catch (error) {
     options.logger.error('rwgps.oauth.telegram_notify_failed', error, {
@@ -173,4 +209,19 @@ async function notifyTelegramLinkSuccess(
       chatId,
     });
   }
+}
+
+async function fetchRwgpsUserRoutes(accessToken: string): Promise<RwgpsRoute[]> {
+  const url = `https://ridewithgps.com/users/current/routes.json?auth_token=${encodeURIComponent(accessToken)}&limit=100`;
+  const res = await fetch(url);
+
+  if (!res.ok) {
+    throw new Error(`RWGPS routes API error: ${res.status} ${res.statusText}`);
+  }
+
+  const data = (await res.json()) as Partial<RwgpsUserRoutesResponse>;
+  return (data.routes ?? []).map((r) => ({
+    id: r.id,
+    name: r.name || `Route ${r.id}`,
+  }));
 }
