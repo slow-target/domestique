@@ -55,6 +55,22 @@ describe('http-router', () => {
     expect(response.body).toContain('ok');
   });
 
+  it('returns clear 400 for invalid json body', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/ask',
+        body: '{not-json',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(400);
+    expect(response.body).toContain('invalid json body');
+  });
+
   it('routes telegram webhook requests', async () => {
     const sent: Array<{ chatId: string; text: string }> = [];
 

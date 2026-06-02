@@ -107,7 +107,11 @@ async function defaultAskRideQuestion(input: {
 
 function parseJsonBody<T>(value: unknown): T {
   if (typeof value === 'string') {
-    return JSON.parse(value) as T;
+    try {
+      return JSON.parse(value) as T;
+    } catch {
+      throw new Error('invalid json body');
+    }
   }
 
   return value as T;
