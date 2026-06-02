@@ -1,0 +1,34 @@
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "LambdaCodeAndConfigDeploy",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunctionConfiguration",
+        "lambda:UpdateFunctionCode",
+        "lambda:UpdateFunctionConfiguration"
+      ],
+      "Resource": "arn:aws:lambda:eu-west-2:<AWS_ACCOUNT_ID>:function:<LAMBDA_FUNCTION_NAME>"
+    },
+    {
+      "Sid": "ReadLambdaForSmokeChecks",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:ListVersionsByFunction"
+      ],
+      "Resource": "arn:aws:lambda:eu-west-2:<AWS_ACCOUNT_ID>:function:<LAMBDA_FUNCTION_NAME>"
+    },
+    {
+      "Sid": "CloudWatchLogsRead",
+      "Effect": "Allow",
+      "Action": [
+        "logs:DescribeLogStreams",
+        "logs:GetLogEvents",
+        "logs:FilterLogEvents"
+      ],
+      "Resource": "arn:aws:logs:eu-west-2:<AWS_ACCOUNT_ID>:log-group:/aws/lambda/<LAMBDA_FUNCTION_NAME>:*"
+    }
+  ]
+}

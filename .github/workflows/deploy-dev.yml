@@ -1,0 +1,118 @@
+name: Deploy Dev
+
+"on":
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - "src/**"
+      - "package.json"
+      - "package-lock.json"
+      - "tsconfig.json"
+      - ".github/workflows/deploy-dev.yml"
+
+permissions:
+  id-token: write
+  contents: read
+
+jobs:
+  deploy-dev:
+    runs-on: ubuntu-latest
+    environment: dev
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install
+        run: npm ci
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Test
+        run: npm test
+
+      - name: Build
+        run: npm run build
+
+      - name: Configure AWS credentials (OIDC)
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: arn:aws:iam::${{ vars.AWS_ACCOUNT_ID }}:role/${{ vars.AWS_GITHUB_DEPLOY_ROLE_NAME }}
+          aws-region: ${{ vars.AWS_REGION }}
+
+      - name: Package Lambda artifact
+        run: |
+          rm -rf deploy
+          mkdir -p deploy
+          cp -R dist deploy/dist
+          cp package.json package-lock.json deploy/
+          npm ci --omit=dev --prefix deploy
+          (cd deploy && zip -qr package.zip dist node_modules package.json package-lock.json)
+
+      - name: Deploy Lambda code
+        run: |
+          aws lambda update-function-code \
+            --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
+            --zip-file fileb://deploy/package.zip
+          aws lambda wait function-updated-v2 --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}"
+
+      - name: Update Lambda environment
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          APP_DATA_ENCRYPTION_KEY: ${{ secrets.APP_DATA_ENCRYPTION_KEY }}
+          RWGPS_AUTH_TOKEN: ${{ secrets.RWGPS_AUTH_TOKEN }}
+          RWGPS_CLIENT_ID: ${{ secrets.RWGPS_CLIENT_ID }}
+          RWGPS_CLIENT_SECRET: ${{ secrets.RWGPS_CLIENT_SECRET }}
+          APP_SESSION_SECRET: ${{ secrets.APP_SESSION_SECRET }}
+          LLM_PROVIDER: ${{ vars.LLM_PROVIDER }}
+          OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
+          BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
+          DOMESTIQUE_ENV: ${{ vars.DOMESTIQUE_ENV }}
+          AWS_REGION: ${{ vars.AWS_REGION }}
+          DOMESTIQUE_AWS_REGION: ${{ vars.DOMESTIQUE_AWS_REGION }}
+          DOMESTIQUE_APP_STATE_TABLE: ${{ vars.DOMESTIQUE_APP_STATE_TABLE }}
+          RWGPS_REDIRECT_URI: ${{ vars.RWGPS_REDIRECT_URI }}
+          RWGPS_AUTHORIZE_URL: ${{ vars.RWGPS_AUTHORIZE_URL }}
+          RWGPS_TOKEN_URL: ${{ vars.RWGPS_TOKEN_URL }}
+        run: |
+          cat > deploy/lambda-environment.json <<EOF
+          {
+            "Variables": {
+              "TELEGRAM_BOT_TOKEN": "${TELEGRAM_BOT_TOKEN}",
+              "OPENAI_API_KEY": "${OPENAI_API_KEY}",
+              "APP_DATA_ENCRYPTION_KEY": "${APP_DATA_ENCRYPTION_KEY}",
+              "RWGPS_AUTH_TOKEN": "${RWGPS_AUTH_TOKEN}",
+              "RWGPS_CLIENT_ID": "${RWGPS_CLIENT_ID}",
+              "RWGPS_CLIENT_SECRET": "${RWGPS_CLIENT_SECRET}",
+              "APP_SESSION_SECRET": "${APP_SESSION_SECRET}",
+              "LLM_PROVIDER": "${LLM_PROVIDER}",
+              "OPENAI_MODEL": "${OPENAI_MODEL}",
+              "BEDROCK_MODEL_ID": "${BEDROCK_MODEL_ID}",
+              "DOMESTIQUE_ENV": "${DOMESTIQUE_ENV}",
+              "AWS_REGION": "${AWS_REGION}",
+              "DOMESTIQUE_AWS_REGION": "${DOMESTIQUE_AWS_REGION}",
+              "DOMESTIQUE_APP_STATE_TABLE": "${DOMESTIQUE_APP_STATE_TABLE}",
+              "RWGPS_REDIRECT_URI": "${RWGPS_REDIRECT_URI}",
+              "RWGPS_AUTHORIZE_URL": "${RWGPS_AUTHORIZE_URL}",
+              "RWGPS_TOKEN_URL": "${RWGPS_TOKEN_URL}"
+            }
+          }
+          EOF
+
+          aws lambda update-function-configuration \
+            --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}" \
+            --environment file://deploy/lambda-environment.json
+          aws lambda wait function-updated-v2 --function-name "${{ vars.LAMBDA_FUNCTION_NAME }}"
+
+      - name: Smoke test
+        run: curl -fsS "${{ vars.HEALTHCHECK_URL }}"

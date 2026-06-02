@@ -1,0 +1,104 @@
+# GitHub Actions Deploy Setup (Dev + Prod)
+
+This repo now includes a first deploy workflow at `.github/workflows/deploy-dev.yml`.
+It uses GitHub OIDC + IAM role assumption and deploys the Lambda function by uploading a zipped artifact.
+
+## 1. AWS IAM setup
+
+Create one deploy role per environment (recommended):
+
+- `domestique-github-deploy-dev`
+- `domestique-github-deploy-prod`
+
+Use trust policy template:
+
+- `docs/aws/github-oidc-trust-policy.json`
+
+Use permissions policy template:
+
+- `docs/aws/deploy-role-policy.json`
+
+Replace placeholders:
+
+- `<AWS_ACCOUNT_ID>`
+- `<LAMBDA_FUNCTION_NAME>`
+
+## 2. GitHub environment model
+
+Create two GitHub environments:
+
+- `dev`
+- `prod`
+
+Use protection rules on `prod` (required reviewers).
+
+## 3. Environment variables and secrets
+
+Set these in each GitHub environment.
+
+### Shared variable keys
+
+- `AWS_ACCOUNT_ID`
+- `AWS_REGION` (for this repo: `eu-west-2`)
+- `AWS_GITHUB_DEPLOY_ROLE_NAME` (environment-specific role name)
+- `LAMBDA_FUNCTION_NAME` (environment-specific function name)
+- `HEALTHCHECK_URL` (environment-specific URL)
+- `DOMESTIQUE_ENV` (`dev` or `prod`)
+- `DOMESTIQUE_AWS_REGION` (`eu-west-2`)
+- `LLM_PROVIDER` (`openai` by default)
+- `OPENAI_MODEL` (for example `gpt-4.1-mini`)
+- `BEDROCK_MODEL_ID` (optional fallback)
+- `DOMESTIQUE_APP_STATE_TABLE` (if using DynamoDB)
+- `RWGPS_REDIRECT_URI`
+- `RWGPS_AUTHORIZE_URL` (optional override)
+- `RWGPS_TOKEN_URL` (optional override)
+
+### Shared secret keys
+
+- `TELEGRAM_BOT_TOKEN`
+- `OPENAI_API_KEY`
+- `APP_DATA_ENCRYPTION_KEY`
+- `RWGPS_AUTH_TOKEN` (if still used)
+- `RWGPS_CLIENT_ID` (for RWGPS OAuth broker)
+- `RWGPS_CLIENT_SECRET` (for RWGPS OAuth broker)
+- `APP_SESSION_SECRET` (for app session token signing)
+
+## 4. Suggested values per environment
+
+| Key | dev | prod |
+| --- | --- | --- |
+| `AWS_GITHUB_DEPLOY_ROLE_NAME` | `domestique-github-deploy-dev` | `domestique-github-deploy-prod` |
+| `LAMBDA_FUNCTION_NAME` | `domestique-dev` | `domestique-prod` |
+| `HEALTHCHECK_URL` | `https://api.problemsolver.co.uk/dev/health` | `https://api.problemsolver.co.uk/prod/health` |
+| `DOMESTIQUE_ENV` | `dev` | `prod` |
+| `TELEGRAM_BOT_TOKEN` | `@FullValueDevBot` token | `@FullValueBot` token |
+
+## 5. DNS and custom domain prerequisites
+
+You can create DNS alias records as soon as API Gateway custom domain is created and ACM certificate is issued.
+A full app deployment is not required first.
+
+Order:
+
+1. ACM certificate in the API Gateway region
+2. API Gateway custom domain + base path mappings
+3. Route 53 alias records for `api.problemsolver.co.uk`
+4. Deploy and smoke test
+
+## 6. Workflow notes
+
+`deploy-dev.yml` performs:
+
+1. checkout, install, lint, test, build
+2. OIDC role assumption
+3. Lambda package zip creation
+4. `update-function-code`
+5. `update-function-configuration` with environment variables
+6. `/health` smoke test
+
+## 7. Security and operations notes
+
+- Prefer GitHub OIDC role assumption over long-lived AWS keys.
+- Keep deploy-time secrets in GitHub environment secrets.
+- Use AWS Secrets Manager later if you need rotation/governance controls at runtime.
+- The deploy workflow currently updates the full Lambda env var set; maintain all keys in GitHub env config to avoid accidental key removal.
