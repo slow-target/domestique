@@ -125,4 +125,47 @@ describe('handleTelegramWebhook', () => {
 
     expect(sent[0]?.text).toContain('No active ride context');
   });
+
+  it('returns app status and ride context for /about', async () => {
+    process.env.DOMESTIQUE_ENV = 'test';
+    const sent: Array<{ chatId: string; text: string }> = [];
+    const sessionStore = new InMemoryRideSessionStore();
+    sessionStore.set('123', {
+      rideName: 'club-100k',
+      startIso: '2026-07-01T08:00:00Z',
+      paceKmh: 25,
+      expectedEndIso: '2026-07-01T12:00:00Z',
+      activeUntilIso: '2026-07-01T14:00:00Z',
+      contingencyMinutes: 120,
+    });
+
+    await handleTelegramWebhook(
+      {
+        update_id: 3,
+        message: {
+          date: 1_717_000_000,
+          chat: { id: 123 },
+          text: '/about',
+        },
+      },
+      {
+        botToken: 'token',
+        rideCommands: {
+          sessionStore,
+        },
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(sent[0]?.text).toContain('domestique');
+    expect(sent[0]?.text).toContain('Health: ok');
+    expect(sent[0]?.text).toContain('Version: 0.1.0');
+    expect(sent[0]?.text).toContain('Environment: test');
+    expect(sent[0]?.text).toContain('Ride context: club-100k');
+    expect(sent[0]?.text).toContain('Ride start: 2026-07-01T08:00:00Z');
+    expect(sent[0]?.text).toContain('Target pace: 25 km/h');
+    expect(sent[0]?.text).toContain('Contingency: 120 min');
+  });
 });

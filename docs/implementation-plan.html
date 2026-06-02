@@ -458,7 +458,8 @@
               <li><strong>Lambda adapter:</strong> API Gateway HTTP event adapter routes <code>/ask</code>, Telegram webhook, and RWGPS auth endpoints through a shared router.</li>
               <li><strong>Entrypoint:</strong> concrete deployable Lambda <code>handler</code> export in <code>src/channels/lambda-entrypoint.ts</code> built from environment configuration.</li>
               <li><strong>Gateway compatibility:</strong> adapter supports both HTTP API v2 and REST API v1 event shapes.</li>
-              <li><strong>Health check:</strong> shared router now exposes <code>GET /health</code> for readiness and deployment smoke checks.</li>
+              <li><strong>Health check:</strong> shared router now exposes <code>GET /health</code> for readiness and deployment smoke checks, including the current app version.</li>
+              <li><strong>About command:</strong> Telegram <code>/about</code> now reports version, app health, environment, and the active ride context summary without invoking the full agent flow.</li>
               <li><strong>Webhook path (preferred):</strong> <code>/telegram/domestique/webhook</code>, with <code>/telegram/webhook</code> kept as a compatibility alias during rollout.</li>
               <li><strong>Webhook URLs (locked):</strong> <code>https://api.problemsolver.co.uk/dev/telegram/domestique/webhook</code> and <code>https://api.problemsolver.co.uk/prod/telegram/domestique/webhook</code>.</li>
               <li><strong>Domain strategy:</strong> use custom domain <code>api.problemsolver.co.uk</code> backed by API Gateway custom domain + TLS certificate.</li>

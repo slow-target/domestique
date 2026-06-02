@@ -3,6 +3,8 @@ import { handleHttpRouter } from '../http-router.js';
 
 describe('http-router', () => {
   it('returns health payload', async () => {
+    process.env.DOMESTIQUE_ENV = 'test';
+
     const response = await handleHttpRouter(
       {
         method: 'GET',
@@ -16,6 +18,8 @@ describe('http-router', () => {
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('"ok":true');
     expect(response.body).toContain('domestique');
+    expect(response.body).toContain('"version":"0.1.0"');
+    expect(response.body).toContain('"environment":"test"');
   });
 
   it('supports head health checks', async () => {

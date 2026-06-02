@@ -107,7 +107,8 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 - [x] `src/channels/lambda-entrypoint.ts` — concrete deployable Lambda `handler` created from environment configuration
 - [x] Lambda adapter supports both API Gateway HTTP API (v2) and REST API (v1) event shapes
 - [x] Preferred Telegram webhook path is `/telegram/domestique/webhook`, with `/telegram/webhook` kept as a compatibility alias during rollout
-- [x] Add `GET /health` endpoint for deployment readiness checks through the shared Lambda router
+- [x] Add `GET /health` endpoint for deployment readiness checks through the shared Lambda router, including the current app version
+- [x] Add Telegram `/about` command returning app version, health status, environment, and current ride context summary
 - [ ] Create Telegram bot via @BotFather, store token in `.env`
 - [ ] AWS CDK or SAM template for Lambda + API Gateway
 - [ ] Register Telegram webhook URL → API Gateway endpoint

@@ -1,8 +1,10 @@
 import { answerRideQuestionForRideWithLiveTools } from '../agent/ride-agent.js';
+import { getAppStatus } from '../app/app-info.js';
 import { createConsoleLogger, type AppLogger } from '../observability/logger.js';
 import { type AppStateStore } from '../app/user-store.js';
 import { createAppStateStoreFromEnv } from '../app/file-user-store.js';
 import {
+  type ActiveRideSession,
   handleRideCommand,
   InMemoryRideSessionStore,
   type RideCommandDependencies,
@@ -122,6 +124,24 @@ export async function handleTelegramWebhook(
     }
 
     const activeRide = rideCommandDeps.sessionStore?.get(actorId, normalized.timestampIso);
+    if (isAboutCommand(normalized.text)) {
+      const aboutText = buildAboutReply(normalized.timestampIso, activeRide, deps.defaultRideName);
+      await appStateStore.recordUtterance({
+        actorId,
+        channel: 'telegram',
+        chatId: normalized.chatId,
+        direction: 'outbound',
+        text: aboutText,
+        rideName: activeRide?.rideName,
+        timestampIso: normalized.timestampIso,
+      });
+      await sendMessage(deps.botToken, {
+        chatId: normalized.chatId,
+        text: aboutText,
+      });
+      return;
+    }
+
     const rideName = parseRideName(normalized.text) ?? activeRide?.rideName ?? deps.defaultRideName;
 
     if (!rideName && isRideUpdateIntent(normalized.text)) {
@@ -225,6 +245,40 @@ export async function handleTelegramWebhook(
 
 function isRideUpdateIntent(text: string): boolean {
   return /(add cue|cue|hazard|route update|recce note|note this)/i.test(text);
+}
+
+function isAboutCommand(text: string): boolean {
+  return /^\/about(?:@\w+)?\b/i.test(text.trim());
+}
+
+function buildAboutReply(
+  nowIso: string,
+  activeRide: ActiveRideSession | undefined,
+  defaultRideName: string | undefined,
+): string {
+  const appStatus = getAppStatus();
+  const rideSummary = activeRide
+    ? [
+        `Ride context: ${activeRide.rideName}`,
+        `Ride start: ${activeRide.startIso}`,
+        `Target pace: ${activeRide.paceKmh} km/h`,
+        `Expected end: ${activeRide.expectedEndIso}`,
+        `Contingency: ${activeRide.contingencyMinutes} min`,
+        `Active until: ${activeRide.activeUntilIso}`,
+      ]
+    : [
+        `Ride context: ${defaultRideName ? `default ${defaultRideName}` : 'none active'}`,
+        'Ride status: no active ride session',
+      ];
+
+  return [
+    `${appStatus.service}`,
+    `Health: ok`,
+    `Version: ${appStatus.version}`,
+    `Environment: ${appStatus.environment}`,
+    `Time: ${nowIso}`,
+    ...rideSummary,
+  ].join('\n');
 }
 
 async function defaultAsk(input: AskRideQuestionInput): Promise<string> {

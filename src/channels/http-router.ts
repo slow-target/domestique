@@ -1,4 +1,5 @@
 import { answerRideQuestionForRideWithLiveTools } from '../agent/ride-agent.js';
+import { getAppStatus } from '../app/app-info.js';
 import { handleAskApi, type AskApiRequest } from './api.js';
 import { handleRwgpsCallbackApi, handleRwgpsLinkStartApi } from './rwgps-api.js';
 import type { TelegramUpdate } from './telegram.js';
@@ -184,13 +185,7 @@ async function routeKnownRequest(
     getHeaderValue(request.headers, 'x-request-id');
 
   if (method === 'GET' && request.path === '/health') {
-    return ok(
-      {
-        ok: true,
-        service: 'domestique',
-      },
-      responseHeaders,
-    );
+    return ok(getAppStatus(), responseHeaders);
   }
 
   if (method === 'HEAD' && request.path === '/health') {
