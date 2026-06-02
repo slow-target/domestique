@@ -1,0 +1,56 @@
+# Changelog
+
+## [0.2.0](https://github.com/slowtarget/domestique/compare/domestique-v0.1.0...domestique-v0.2.0) (2026-06-02)
+
+
+### Features
+
+* **agent:** add answer-by-ride-name helpers ([a5d5602](https://github.com/slowtarget/domestique/commit/a5d5602c1d91d01327b51bb749d4191c6b4df4b4))
+* **agent:** add live tool-definition execution path ([444e455](https://github.com/slowtarget/domestique/commit/444e455693dabc72401767e97f93b560789f9520))
+* **agent:** add OpenAI provider with configurable LLM runtime ([3f71aa4](https://github.com/slowtarget/domestique/commit/3f71aa4ca59d1b23172d459ae29560b813bbeb16))
+* **agent:** add OpenAI responses tool-calling loop ([76ae4eb](https://github.com/slowtarget/domestique/commit/76ae4eb980293cfa0dc8cc24039e61c6c1c2f682))
+* **agent:** add ride context loader with validation ([5bbbddd](https://github.com/slowtarget/domestique/commit/5bbbdddb728ca5c3e0f85e65264f37e2d05eaf90))
+* **agent:** add ride context prompt and deterministic tool layer ([952307a](https://github.com/slowtarget/domestique/commit/952307abf264242adb9950450b8f3bc86dda09e9))
+* **auth:** add RWGPS OAuth broker core ([30ab6c0](https://github.com/slowtarget/domestique/commit/30ab6c060017746ad9c50c670354a89eb84cbe44))
+* **auth:** propagate API Gateway authorizer user claims ([f7b2a2f](https://github.com/slowtarget/domestique/commit/f7b2a2ffbf7b4facc8d0f062670b4d0d4a8eca2f))
+* **channels:** add API Gateway Lambda adapter ([41c4d95](https://github.com/slowtarget/domestique/commit/41c4d9513bd1fc48ac6fa34579fe85a616b23ebc))
+* **channels:** add CORS and OPTIONS preflight handling ([781aa1c](https://github.com/slowtarget/domestique/commit/781aa1c3324aeae5a869af22d2f46a917cd05bb2))
+* **channels:** add deployable lambda entrypoint handler ([2a6f54d](https://github.com/slowtarget/domestique/commit/2a6f54dfba4e91c5c83d014248b4f036c77e990b))
+* **channels:** add env-based Lambda handler factory ([2db89f5](https://github.com/slowtarget/domestique/commit/2db89f5fc9fe2ee36aab99b7a3f6ad495cd8bcb8))
+* **channels:** add health endpoint for lambda router ([bbf663a](https://github.com/slowtarget/domestique/commit/bbf663aef2b7a6f126c5cf0250b7a47216046212))
+* **channels:** add HTTP router for ask and auth flows ([001f528](https://github.com/slowtarget/domestique/commit/001f528c7c3754a931a034d58cae3f1206c68bba))
+* **channels:** add interactive /ride setup prompts ([3f55924](https://github.com/slowtarget/domestique/commit/3f55924ff16dba19ed89061c3b51183f216c22c2))
+* **channels:** add ride command sessions and expiry policy ([b0e1666](https://github.com/slowtarget/domestique/commit/b0e1666162fbd018e07cdfc7bfd2283dd89d1c05))
+* **channels:** add RWGPS auth link/callback flow ([8d06180](https://github.com/slowtarget/domestique/commit/8d061806098b2ac7d619184a7da016c80bd5e863))
+* **channels:** add telegram webhook and ask api handlers ([6414538](https://github.com/slowtarget/domestique/commit/641453885855b9f8f3815ba2f87d21fc6322989b))
+* **channels:** persist inferred user preferences ([954941b](https://github.com/slowtarget/domestique/commit/954941b547496da1e854f4683914c16b40c35070))
+* **channels:** return 405 for known routes with invalid methods ([85f2d75](https://github.com/slowtarget/domestique/commit/85f2d75596abe3aca2fe31e621f95128717a640f))
+* **channels:** support API Gateway v1 event shape ([788aea9](https://github.com/slowtarget/domestique/commit/788aea9eb90e5fe55d4bc350fec07093aca91917))
+* **channels:** support HEAD health probes ([4fe6882](https://github.com/slowtarget/domestique/commit/4fe6882a5fd07311c7cd149a11b2a3bcfc553c1b))
+* **channels:** support multi-value query params in lambda adapter ([c4415a0](https://github.com/slowtarget/domestique/commit/c4415a00e7f9f1002191b4628710abcd529a1049))
+* **core:** add user state and session tokens ([5479114](https://github.com/slowtarget/domestique/commit/54791146838a23b260b1e49a9e81d3c71cd49fec))
+* create RWGPS route entirely via API (POST + PUT) ([75aa72a](https://github.com/slowtarget/domestique/commit/75aa72a2d24e6913c425e79d93a5776793a0bb95))
+* **CSP-567:** RWGPS enriched GPX with controls, cue sheet API, and exploration scripts ([702bc1d](https://github.com/slowtarget/domestique/commit/702bc1d3081f38b1ce4cf4ecbae61282c1cb47d6))
+* **CSP-567:** single-shot RWGPS route creation ([a6eef85](https://github.com/slowtarget/domestique/commit/a6eef85cca1277ca4f9e2d9889010f0c9bc1fc56))
+* **docs:** add delivery docs and pace guardrails ([02ba0f7](https://github.com/slowtarget/domestique/commit/02ba0f773a0a3a58d42f3f0618af29a454562ceb))
+* initial project scaffold with architecture docs and implementation plan ([34fe461](https://github.com/slowtarget/domestique/commit/34fe461f80ca3fb0f7d2c07e5b65b976143c87ee))
+* **observability:** preserve correlation headers across API Gateway variants ([bd5a176](https://github.com/slowtarget/domestique/commit/bd5a17684cf98588e288d0422d1410c9c6e46aa5))
+* **observability:** propagate request IDs into ask logs ([9fe1f56](https://github.com/slowtarget/domestique/commit/9fe1f566eb422633fda30a1aec380fd4508a34d9))
+* **observability:** propagate request IDs into RWGPS API logs ([9c5a713](https://github.com/slowtarget/domestique/commit/9c5a713d87ec8b9ab5d9ee1937585029a32e3351))
+* route sheet parser with abbreviation expansion and GPX enrichment ([3e1a80d](https://github.com/slowtarget/domestique/commit/3e1a80d42e1bf289ffd36a3dac39cd206b30f7d4))
+* **security:** encrypt RWGPS secrets at rest ([b143190](https://github.com/slowtarget/domestique/commit/b143190d432da6eacd02f7f19a38d9d02f4e0518))
+* stage 0 — project skeleton with TypeScript, Vitest, ESLint ([4394c65](https://github.com/slowtarget/domestique/commit/4394c65ca254e625c560d73e15eae408aed6337b))
+* stage 1 — spatial core (haversine, snap-to-route, corridor) ([6d7607b](https://github.com/slowtarget/domestique/commit/6d7607b4c8387714e278297366dd1deb94b104f4))
+* stage 2 — route ingestion (GPX parsing, RWGPS API, simplification) ([6f6a70d](https://github.com/slowtarget/domestique/commit/6f6a70df305bb989aad5c20439b361b8541dc2da))
+* stage 4 — schedule builder (flat pace model with control validation) ([4d4afa9](https://github.com/slowtarget/domestique/commit/4d4afa9da8fa414f00724d34aeda0d4eb3207dac))
+* stage 5 — context bundler and CLI prepare command ([626ce6d](https://github.com/slowtarget/domestique/commit/626ce6d37780996df3293b642c4ac3693d435c67))
+* **telegram:** add shared app status and about command ([5f5f31f](https://github.com/slowtarget/domestique/commit/5f5f31fe0e9e4d0e79ddaacb0e56249dfd14dcab))
+* **telegram:** show bot identity in about ([020b9e1](https://github.com/slowtarget/domestique/commit/020b9e1ecf08cc1852034007d8bbe7f033367ca8))
+
+
+### Bug Fixes
+
+* **http:** allow x-request-id in cors preflight ([7febba3](https://github.com/slowtarget/domestique/commit/7febba36e3dbf27815e7dcc5705f41b1240137cc))
+* **http:** normalize request-id header lookup ([f462e74](https://github.com/slowtarget/domestique/commit/f462e74230c3c8210973c9743eb3d99d65f61c09))
+* **lambda:** fall back to requestContext path ([a6427a0](https://github.com/slowtarget/domestique/commit/a6427a0e12b9879b18f86504471c73f48def01fe))
+* **lambda:** support principalId authorizers ([7c2c4bc](https://github.com/slowtarget/domestique/commit/7c2c4bc38e870f16b67170786ff56567ad1f8e49))
