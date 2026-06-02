@@ -1,0 +1,126 @@
+import { answerRideQuestionForRideWithLiveTools } from '../agent/ride-agent.js';
+import { handleAskApi, type AskApiRequest } from './api.js';
+import { handleRwgpsCallbackApi, handleRwgpsLinkStartApi } from './rwgps-api.js';
+import type { TelegramUpdate } from './telegram.js';
+import { handleTelegramWebhook, type TelegramWebhookDependencies } from './webhook.js';
+
+export interface HttpRouterRequest {
+  method: string;
+  path: string;
+  body?: unknown;
+  query?: Record<string, string | undefined>;
+}
+
+export interface HttpRouterResponse {
+  statusCode: number;
+  headers?: Record<string, string>;
+  body: string;
+}
+
+export interface HttpRouterDependencies {
+  botToken: string;
+  askRideQuestion?: TelegramWebhookDependencies['askRideQuestion'];
+  askReadOnlyQuestion?: TelegramWebhookDependencies['askReadOnlyQuestion'];
+  sendMessage?: TelegramWebhookDependencies['sendMessage'];
+}
+
+const JSON_HEADERS = {
+  'content-type': 'application/json',
+};
+
+export async function handleHttpRouter(
+  request: HttpRouterRequest,
+  deps: HttpRouterDependencies,
+): Promise<HttpRouterResponse> {
+  try {
+    if (request.method === 'POST' && request.path === '/ask') {
+      const body = parseJsonBody<AskApiRequest>(request.body);
+      const result = await handleAskApi(
+        body,
+        deps.askRideQuestion ?? defaultAskRideQuestion,
+      );
+      return ok(result);
+    }
+
+    if (request.method === 'POST' && request.path === '/telegram/webhook') {
+      const update = parseJsonBody<TelegramUpdate>(request.body);
+      await handleTelegramWebhook(update, {
+        botToken: deps.botToken,
+        askRideQuestion: deps.askRideQuestion,
+        askReadOnlyQuestion: deps.askReadOnlyQuestion,
+        sendMessage: deps.sendMessage,
+      });
+      return ok({ ok: true });
+    }
+
+    if (request.method === 'POST' && request.path === '/rwgps/link/start') {
+      const body = parseJsonBody<{ userId: string }>(request.body);
+      const result = await handleRwgpsLinkStartApi({
+        userId: body.userId,
+      });
+      return ok(result);
+    }
+
+    if (request.method === 'GET' && request.path === '/rwgps/callback') {
+      const code = request.query?.code;
+      const state = request.query?.state;
+      const result = await handleRwgpsCallbackApi({
+        code: code ?? '',
+        state: state ?? '',
+      });
+      return ok(result);
+    }
+
+    return {
+      statusCode: 404,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({ error: 'not found' }),
+    };
+  } catch (error) {
+    return {
+      statusCode: 400,
+      headers: JSON_HEADERS,
+      body: JSON.stringify({
+        error: error instanceof Error ? error.message : 'request failed',
+      }),
+    };
+  }
+}
+
+async function defaultAskRideQuestion(input: {
+  userId?: string;
+  rideName: string;
+  text: string;
+  lat: number;
+  lon: number;
+  nowIso?: string;
+}): Promise<string> {
+  const response = await answerRideQuestionForRideWithLiveTools({
+    userId: input.userId,
+    rideName: input.rideName,
+    text: input.text,
+    position: {
+      lat: input.lat,
+      lon: input.lon,
+    },
+    nowIso: input.nowIso,
+  });
+
+  return response.text;
+}
+
+function parseJsonBody<T>(value: unknown): T {
+  if (typeof value === 'string') {
+    return JSON.parse(value) as T;
+  }
+
+  return value as T;
+}
+
+function ok(payload: unknown): HttpRouterResponse {
+  return {
+    statusCode: 200,
+    headers: JSON_HEADERS,
+    body: JSON.stringify(payload),
+  };
+}

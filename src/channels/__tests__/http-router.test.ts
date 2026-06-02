@@ -1,0 +1,99 @@
+import { describe, expect, it } from 'vitest';
+import { handleHttpRouter } from '../http-router.js';
+
+describe('http-router', () => {
+  it('routes /ask requests', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/ask',
+        body: {
+          ride: 'club-100k',
+          text: 'how am i doing?',
+          lat: 51.3,
+          lon: -2.7,
+        },
+      },
+      {
+        botToken: 'token',
+        askRideQuestion: async () => 'ok',
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('ok');
+  });
+
+  it('routes telegram webhook requests', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/telegram/webhook',
+        body: {
+          update_id: 1,
+          message: {
+            date: 1_717_000_000,
+            chat: { id: 123 },
+            text: '/ride clear',
+          },
+        },
+      },
+      {
+        botToken: 'token',
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(sent[0]?.text).toContain('Ride context cleared');
+  });
+
+  it('routes RWGPS start and callback endpoints', async () => {
+    const start = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/rwgps/link/start',
+        body: { userId: 'user-1' },
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect([200, 400]).toContain(start.statusCode);
+
+    const callback = await handleHttpRouter(
+      {
+        method: 'GET',
+        path: '/rwgps/callback',
+        query: {
+          code: '',
+          state: '',
+        },
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(callback.statusCode).toBe(400);
+  });
+
+  it('returns not found for unknown paths', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'GET',
+        path: '/unknown',
+      },
+      {
+        botToken: 'token',
+      },
+    );
+
+    expect(response.statusCode).toBe(404);
+  });
+});
