@@ -30,6 +30,7 @@
         "iam:PassRole"
       ],
       "Resource": [
+        "arn:aws:iam::563013134599:role/domestique-pipeline-bootstrap-role",
         "arn:aws:iam::563013134599:role/domestique-github-deploy-dev",
         "arn:aws:iam::563013134599:role/domestique-github-deploy-prod"
       ]
@@ -55,9 +56,96 @@
       "Sid": "ListIamForBootstrap",
       "Effect": "Allow",
       "Action": [
+        "iam:ListRoles",
+        "iam:ListPolicies",
         "iam:ListOpenIDConnectProviders",
         "iam:ListAttachedRolePolicies",
-        "iam:ListRolePolicies"
+        "iam:ListRolePolicies",
+        "iam:GetRole",
+        "iam:GetPolicy",
+        "iam:GetPolicyVersion"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "AllowAssumeBootstrapAndDeployRoles",
+      "Effect": "Allow",
+      "Action": "sts:AssumeRole",
+      "Resource": [
+        "arn:aws:iam::563013134599:role/domestique-pipeline-bootstrap-role",
+        "arn:aws:iam::563013134599:role/domestique-github-deploy-dev",
+        "arn:aws:iam::563013134599:role/domestique-github-deploy-prod"
+      ]
+    },
+    {
+      "Sid": "ManageApiGatewayForCustomDomainAndMappings",
+      "Effect": "Allow",
+      "Action": [
+        "apigateway:GET",
+        "apigateway:POST",
+        "apigateway:PATCH",
+        "apigateway:DELETE"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "CreateApiGatewayServiceLinkedRole",
+      "Effect": "Allow",
+      "Action": "iam:CreateServiceLinkedRole",
+      "Resource": "arn:aws:iam::563013134599:role/aws-service-role/ops.apigateway.amazonaws.com/AWSServiceRoleForAPIGateway",
+      "Condition": {
+        "StringLike": {
+          "iam:AWSServiceName": "ops.apigateway.amazonaws.com"
+        }
+      }
+    },
+    {
+      "Sid": "ManageAcmCertificates",
+      "Effect": "Allow",
+      "Action": [
+        "acm:ListCertificates",
+        "acm:RequestCertificate",
+        "acm:DescribeCertificate",
+        "acm:GetCertificate",
+        "acm:DeleteCertificate",
+        "acm:AddTagsToCertificate",
+        "acm:ListTagsForCertificate"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ManageRoute53Records",
+      "Effect": "Allow",
+      "Action": [
+        "route53:ListHostedZones",
+        "route53:ListHostedZonesByName",
+        "route53:GetHostedZone",
+        "route53:ListResourceRecordSets",
+        "route53:ChangeResourceRecordSets",
+        "route53:GetChange"
+      ],
+      "Resource": "*"
+    },
+    {
+      "Sid": "ManageLambdaInvokePermissions",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:GetFunction",
+        "lambda:GetFunctionConfiguration",
+        "lambda:GetPolicy",
+        "lambda:AddPermission",
+        "lambda:RemovePermission"
+      ],
+      "Resource": [
+        "arn:aws:lambda:eu-west-2:563013134599:function:domestique-dev",
+        "arn:aws:lambda:eu-west-2:563013134599:function:domestique-prod"
+      ]
+    },
+    {
+      "Sid": "ListLambdaResources",
+      "Effect": "Allow",
+      "Action": [
+        "lambda:ListFunctions"
       ],
       "Resource": "*"
     }

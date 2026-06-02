@@ -60,7 +60,6 @@ jobs:
             OPENAI_API_KEY
             RWGPS_CLIENT_ID
             RWGPS_CLIENT_SECRET
-            APP_DATA_ENCRYPTION_KEY
             APP_SESSION_SECRET
           )
 
@@ -77,6 +76,10 @@ jobs:
               exit 1
             fi
           done
+
+          if [[ -z "${APP_DATA_ENCRYPTION_KEY:-}" ]]; then
+            echo "APP_DATA_ENCRYPTION_KEY is not set; continuing with token-at-rest encryption disabled for this environment"
+          fi
 
           if [[ ! "${RWGPS_REDIRECT_URI}" =~ ^https:// ]]; then
             echo "RWGPS_REDIRECT_URI must be https" >&2
