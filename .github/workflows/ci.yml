@@ -53,3 +53,8 @@ jobs:
 
       - name: Build
         run: npm run build
+
+      - name: Smoke test built lambda entrypoint import
+        env:
+          TELEGRAM_BOT_TOKEN: ci-smoke-token
+        run: node --input-type=module -e "await import('./dist/src/channels/lambda-entrypoint.js')"
