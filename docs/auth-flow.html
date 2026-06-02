@@ -1,0 +1,683 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Domestique Auth Flow</title>
+    <style>
+      :root {
+        --bg: #f6f1e8;
+        --panel: rgba(255, 252, 246, 0.92);
+        --panel-strong: #fffdf9;
+        --ink: #17241f;
+        --muted: #5b6a63;
+        --line: rgba(23, 36, 31, 0.12);
+        --accent: #1f6b52;
+        --accent-soft: rgba(31, 107, 82, 0.12);
+        --accent-warm: #c96d2d;
+        --accent-warm-soft: rgba(201, 109, 45, 0.12);
+        --shadow: 0 18px 40px rgba(52, 58, 50, 0.08);
+        --radius: 22px;
+        --radius-sm: 14px;
+        --max: 1200px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+        background:
+          radial-gradient(circle at top left, rgba(201, 109, 45, 0.14), transparent 30%),
+          radial-gradient(circle at top right, rgba(31, 107, 82, 0.18), transparent 24%),
+          linear-gradient(180deg, #f8f4ec 0%, #f2ede2 100%);
+      }
+
+      a {
+        color: inherit;
+        text-decoration-color: rgba(31, 107, 82, 0.35);
+        text-underline-offset: 3px;
+      }
+
+      .page {
+        width: min(calc(100% - 32px), var(--max));
+        margin: 0 auto;
+        padding: 32px 0 56px;
+      }
+
+      .hero,
+      .card,
+      .panel,
+      .callout,
+      .canvas-card {
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        background: var(--panel);
+        box-shadow: var(--shadow);
+      }
+
+      .hero {
+        position: relative;
+        overflow: hidden;
+        padding: 34px;
+        background:
+          linear-gradient(145deg, rgba(255, 255, 255, 0.75), rgba(255, 248, 239, 0.9)),
+          linear-gradient(90deg, rgba(31, 107, 82, 0.06), rgba(201, 109, 45, 0.06));
+      }
+
+      .hero::after {
+        content: "";
+        position: absolute;
+        inset: auto -80px -120px auto;
+        width: 260px;
+        height: 260px;
+        border-radius: 999px;
+        background: radial-gradient(circle, rgba(201, 109, 45, 0.14), transparent 70%);
+      }
+
+      .eyebrow,
+      .pill,
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font: 600 0.88rem/1.1 "Avenir Next", "Segoe UI", sans-serif;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .eyebrow,
+      .badge {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .badge.warm {
+        background: var(--accent-warm-soft);
+        color: var(--accent-warm);
+      }
+
+      .pill {
+        background: rgba(255, 255, 255, 0.78);
+        border: 1px solid var(--line);
+        text-decoration: none;
+      }
+
+      .pill.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-weight: 700;
+      }
+
+      h1 {
+        margin-top: 18px;
+        max-width: 11ch;
+        font-size: clamp(2.5rem, 6vw, 4.7rem);
+        line-height: 0.96;
+        letter-spacing: -0.04em;
+      }
+
+      h2 {
+        font-size: clamp(1.5rem, 3vw, 2.2rem);
+        letter-spacing: -0.03em;
+      }
+
+      h3 {
+        font-size: 1.18rem;
+        letter-spacing: -0.02em;
+      }
+
+      .hero-copy,
+      .lede,
+      .small,
+      .muted {
+        color: var(--muted);
+      }
+
+      .hero-copy,
+      .lede {
+        line-height: 1.65;
+      }
+
+      .hero-copy {
+        max-width: 74ch;
+        margin-top: 18px;
+        font-size: 1.05rem;
+      }
+
+      .nav-pills,
+      .grid,
+      .two-up,
+      .three-up,
+      .identity-grid {
+        display: grid;
+        gap: 18px;
+      }
+
+      .nav-pills {
+        grid-auto-flow: column;
+        justify-content: start;
+        margin-top: 24px;
+      }
+
+      .grid,
+      .identity-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .two-up {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .three-up {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .section {
+        margin-top: 24px;
+      }
+
+      .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+
+      .section-header p {
+        max-width: 74ch;
+        color: var(--muted);
+        line-height: 1.6;
+        margin: 0;
+      }
+
+      .card,
+      .panel,
+      .callout,
+      .canvas-card {
+        padding: 22px;
+        backdrop-filter: blur(8px);
+      }
+
+      .callout {
+        background: var(--panel-strong);
+      }
+
+      ul,
+      ol {
+        margin: 16px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        position: relative;
+        margin-top: 10px;
+        padding-left: 20px;
+        line-height: 1.55;
+      }
+
+      li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.72em;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--accent);
+        transform: translateY(-50%);
+      }
+
+      .steps li {
+        padding-left: 38px;
+      }
+
+      .steps li::before {
+        content: attr(data-step);
+        top: 0.95em;
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        color: white;
+        font: 700 0.8rem/1 "Avenir Next", "Segoe UI", sans-serif;
+        background: var(--accent);
+      }
+
+      .canvas-card {
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .canvas-head {
+        display: flex;
+        justify-content: space-between;
+        align-items: start;
+        gap: 12px;
+        padding: 22px 22px 12px;
+      }
+
+      .canvas-wrap {
+        padding: 0 10px 14px;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 18px;
+        background:
+          radial-gradient(circle at 10% 0%, rgba(31, 107, 82, 0.06), transparent 28%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(251, 247, 241, 0.96));
+      }
+
+      .code-block {
+        margin-top: 16px;
+        padding: 16px;
+        overflow-x: auto;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(23, 36, 31, 0.08);
+        background: #f7f2e8;
+        color: #20322b;
+        font: 500 0.94rem/1.55 "SFMono-Regular", "Menlo", monospace;
+      }
+
+      .token-strip {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 16px;
+      }
+
+      .token-card {
+        padding: 14px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.62);
+      }
+
+      .token-card strong {
+        display: block;
+        font: 700 1rem/1.1 "Avenir Next", "Segoe UI", sans-serif;
+      }
+
+      .token-card span {
+        display: block;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.5;
+      }
+
+      @media (max-width: 960px) {
+        .grid,
+        .two-up,
+        .three-up,
+        .identity-grid,
+        .token-strip,
+        .nav-pills {
+          grid-template-columns: 1fr;
+          grid-auto-flow: row;
+        }
+
+        .section-header,
+        .canvas-head {
+          flex-direction: column;
+          align-items: start;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .page {
+          width: min(calc(100% - 20px), var(--max));
+          padding-top: 18px;
+        }
+
+        .hero,
+        .card,
+        .panel,
+        .callout,
+        .canvas-card {
+          padding: 18px;
+          border-radius: 20px;
+        }
+
+        .canvas-head {
+          padding: 18px 18px 10px;
+        }
+
+        .canvas-wrap {
+          padding: 0 8px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <span class="eyebrow">Identity and account linking</span>
+        <h1>RWGPS auth flow, end to end.</h1>
+        <p class="hero-copy">
+          Domestique intentionally keeps Telegram conversation identity separate from linked account identity.
+          The runtime talks to riders through Telegram and HTTP, but private RWGPS access is granted through a
+          backend OAuth broker that exchanges the authorization code, stores RWGPS credentials securely, and mints
+          an app-facing session token for Domestique.
+        </p>
+        <nav class="nav-pills" aria-label="Documentation pages">
+          <a class="pill" href="./architecture.html">Architecture</a>
+          <a class="pill active" href="./auth-flow.html">Auth flow</a>
+          <a class="pill" href="./implementation-plan.html">Implementation plan</a>
+        </nav>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <div>
+            <h2>Sequence diagram</h2>
+            <p>The full account linking flow from rider intent through callback handling and token persistence.</p>
+          </div>
+        </div>
+        <article class="canvas-card">
+          <div class="canvas-head">
+            <div>
+              <h3>RWGPS broker sequence</h3>
+              <p class="small muted">Canvas-rendered to keep the flow readable without external libraries.</p>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="auth-sequence-canvas" width="1200" height="980" aria-label="Authentication sequence diagram"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <section class="section two-up">
+        <article class="callout">
+          <span class="badge">Identity rule</span>
+          <h2 style="margin-top: 12px;">Two identities, one rider experience.</h2>
+          <ul>
+            <li>Telegram `user_id` plus `chat_id` routes messages, ride state, and conversation history.</li>
+            <li>RWGPS OAuth proves access to a RWGPS account and gives Domestique permission to act on private route data.</li>
+            <li>The app session token is Domestique’s own token boundary, not a raw RWGPS token exposed to clients.</li>
+          </ul>
+        </article>
+        <article class="panel">
+          <span class="badge warm">Current versus future</span>
+          <h2 style="margin-top: 12px;">What exists today</h2>
+          <ul>
+            <li>`POST /rwgps/link/start` starts the broker flow and returns an authorize URL plus state.</li>
+            <li>`GET /rwgps/callback` completes code exchange and returns a broker-issued app session token.</li>
+            <li>Tokens are stored in per-user documents and encrypted at rest when `APP_DATA_ENCRYPTION_KEY` is set.</li>
+            <li>Cognito remains the planned boundary for public endpoint protection and broader token exchange.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section three-up">
+        <article class="card">
+          <h3>1. Start link</h3>
+          <p class="lede">The rider initiates account linking from a Domestique client or future UI.</p>
+          <ol class="steps">
+            <li data-step="1">Client calls `POST /rwgps/link/start` with the Domestique user identity.</li>
+            <li data-step="2">Broker creates a signed/opaque state value bound to that user.</li>
+            <li data-step="3">Broker returns the RWGPS authorize URL and state to the client.</li>
+          </ol>
+        </article>
+        <article class="card">
+          <h3>2. Complete callback</h3>
+          <p class="lede">RWGPS redirects back with `code` and `state`, and the backend completes the exchange.</p>
+          <ol class="steps">
+            <li data-step="1">Callback handler verifies state and resolves the pending Domestique user.</li>
+            <li data-step="2">Backend exchanges the authorization code for RWGPS tokens.</li>
+            <li data-step="3">Linked account metadata and secrets are persisted in the user document.</li>
+          </ol>
+        </article>
+        <article class="card">
+          <h3>3. Issue app token</h3>
+          <p class="lede">Domestique returns its own token so the client never needs direct RWGPS secrets.</p>
+          <ol class="steps">
+            <li data-step="1">Broker mints an app session token after successful linking.</li>
+            <li data-step="2">Client stores the session token and uses it for app-facing calls.</li>
+            <li data-step="3">Future Cognito integration can become the public authorization boundary.</li>
+          </ol>
+        </article>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <div>
+            <h2>Token and state boundaries</h2>
+            <p>These are the values that move through the flow and the reason each one exists.</p>
+          </div>
+        </div>
+        <article class="panel">
+          <div class="token-strip">
+            <div class="token-card">
+              <strong>OAuth state</strong>
+              <span>Short-lived broker state tying the outbound authorize redirect to a Domestique user and callback expectation.</span>
+            </div>
+            <div class="token-card">
+              <strong>RWGPS access data</strong>
+              <span>Returned only to the backend, persisted in user documents, encrypted at rest when app data encryption is enabled.</span>
+            </div>
+            <div class="token-card">
+              <strong>App session token</strong>
+              <span>Minted by Domestique after linking and returned to the client as the app-facing account/session boundary.</span>
+            </div>
+          </div>
+          <pre class="code-block">Client → /rwgps/link/start
+Broker → authorizeUrl + state
+RWGPS → /rwgps/callback?code=...&state=...
+Broker → verify state → exchange code → persist encrypted tokens
+Broker → appSessionToken</pre>
+        </article>
+      </section>
+
+      <section class="section identity-grid">
+        <article class="card">
+          <h3>Telegram identity</h3>
+          <p class="lede">Used for bot routing, preferences, conversation history, and active ride state.</p>
+          <ul>
+            <li>Stable per-user bot identity anchor.</li>
+            <li>Independent from whether RWGPS is linked.</li>
+            <li>Remains the primary rider interface for the current product shape.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Brokered account identity</h3>
+          <p class="lede">Used for account linking, private route access, and future authenticated API behavior.</p>
+          <ul>
+            <li>Established only after successful OAuth callback handling.</li>
+            <li>Backed by persisted account metadata and RWGPS tokens.</li>
+            <li>Returned to clients as a Domestique-issued app session token.</li>
+          </ul>
+        </article>
+        <article class="card">
+          <h3>Future Cognito layer</h3>
+          <p class="lede">Reserved for external endpoint protection and wider federation, not required for the current broker core.</p>
+          <ul>
+            <li>Can protect API Gateway endpoints.</li>
+            <li>Can become the broader token exchange boundary.</li>
+            <li>Should not collapse the distinction between conversation identity and linked account identity.</li>
+          </ul>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      const authCanvas = document.getElementById('auth-sequence-canvas');
+
+      function fitCanvas(canvas, logicalWidth, logicalHeight) {
+        const ratio = window.devicePixelRatio || 1;
+        const bounds = canvas.getBoundingClientRect();
+        const width = Math.max(320, Math.floor(bounds.width || logicalWidth));
+        const height = Math.round((logicalHeight / logicalWidth) * width);
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        canvas.style.height = `${height}px`;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        return { ctx, width, height };
+      }
+
+      function roundRectPath(ctx, x, y, width, height, radius) {
+        const r = Math.min(radius, width / 2, height / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + width, y, x + width, y + height, r);
+        ctx.arcTo(x + width, y + height, x, y + height, r);
+        ctx.arcTo(x, y + height, x, y, r);
+        ctx.arcTo(x, y, x + width, y, r);
+        ctx.closePath();
+      }
+
+      function drawParticipant(ctx, x, label, theme, top) {
+        roundRectPath(ctx, x - 60, top, 120, 40, 16);
+        ctx.fillStyle = theme.fill;
+        ctx.strokeStyle = theme.stroke;
+        ctx.lineWidth = 1;
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = theme.text;
+        ctx.font = '600 13px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.fillText(label, x - ctx.measureText(label).width / 2, top + 24);
+      }
+
+      function drawMessage(ctx, x1, x2, y, label, color, dashed) {
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2;
+        ctx.setLineDash(dashed ? [7, 6] : []);
+        ctx.beginPath();
+        ctx.moveTo(x1, y);
+        ctx.lineTo(x2, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const head = 8;
+        const angle = x2 >= x1 ? 0 : Math.PI;
+        ctx.beginPath();
+        ctx.moveTo(x2, y);
+        ctx.lineTo(x2 - head * Math.cos(angle - Math.PI / 6), y - head * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(x2 - head * Math.cos(angle + Math.PI / 6), y - head * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = '#486057';
+        ctx.font = '500 12px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.fillText(label, (x1 + x2) / 2 - ctx.measureText(label).width / 2, y - 10);
+      }
+
+      function drawNote(ctx, x, y, width, lines, fill, stroke) {
+        roundRectPath(ctx, x, y, width, 58 + Math.max(0, lines.length - 2) * 16, 14);
+        ctx.fillStyle = fill;
+        ctx.strokeStyle = stroke;
+        ctx.lineWidth = 1;
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = '#243a32';
+        ctx.font = '500 12px "Avenir Next", "Segoe UI", sans-serif';
+        lines.forEach((line, index) => {
+          ctx.fillText(line, x + 14, y + 22 + index * 16);
+        });
+      }
+
+      function drawAuthSequence() {
+        const { ctx, width, height } = fitCanvas(authCanvas, 1200, 980);
+        ctx.clearRect(0, 0, width, height);
+
+        const participants = [
+          { x: width * 0.1, label: 'Rider client', theme: { fill: 'rgba(201, 109, 45, 0.12)', stroke: 'rgba(201, 109, 45, 0.2)', text: '#8a4e21' } },
+          { x: width * 0.31, label: 'API Gateway', theme: { fill: 'rgba(255,255,255,0.78)', stroke: 'rgba(23,36,31,0.14)', text: '#385248' } },
+          { x: width * 0.5, label: 'Lambda broker', theme: { fill: 'rgba(31, 107, 82, 0.12)', stroke: 'rgba(31, 107, 82, 0.2)', text: '#1f6b52' } },
+          { x: width * 0.7, label: 'RWGPS', theme: { fill: 'rgba(255,255,255,0.78)', stroke: 'rgba(23,36,31,0.14)', text: '#385248' } },
+          { x: width * 0.89, label: 'User store', theme: { fill: 'rgba(31, 107, 82, 0.12)', stroke: 'rgba(31, 107, 82, 0.2)', text: '#1f6b52' } },
+        ];
+
+        const top = 36;
+        participants.forEach((participant) => {
+          drawParticipant(ctx, participant.x, participant.label, participant.theme, top);
+          ctx.strokeStyle = 'rgba(72, 96, 87, 0.28)';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([5, 6]);
+          ctx.beginPath();
+          ctx.moveTo(participant.x, top + 48);
+          ctx.lineTo(participant.x, height - 42);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        });
+
+        const steps = [
+          { from: 0, to: 1, y: 122, label: 'POST /rwgps/link/start', color: '#c96d2d' },
+          { from: 1, to: 2, y: 164, label: 'normalized request', color: '#486057' },
+          { from: 2, to: 2, y: 208, label: 'create broker state bound to user', note: true },
+          { from: 2, to: 3, y: 258, label: 'authorize URL with state', color: '#1f6b52' },
+          { from: 3, to: 0, y: 302, label: 'redirect rider to consent page', color: '#486057', dashed: true },
+          { from: 0, to: 3, y: 348, label: 'user grants access', color: '#c96d2d' },
+          { from: 3, to: 1, y: 394, label: 'GET /rwgps/callback?code&state', color: '#486057' },
+          { from: 1, to: 2, y: 438, label: 'callback event', color: '#486057' },
+          { from: 2, to: 2, y: 484, label: 'verify state → resolve Domestique user', note: true },
+          { from: 2, to: 3, y: 536, label: 'exchange code for tokens', color: '#1f6b52' },
+          { from: 3, to: 2, y: 580, label: 'RWGPS access + refresh data', color: '#486057', dashed: true },
+          { from: 2, to: 4, y: 626, label: 'persist encrypted linked account', color: '#1f6b52' },
+          { from: 4, to: 2, y: 672, label: 'store success', color: '#486057', dashed: true },
+          { from: 2, to: 2, y: 720, label: 'mint broker app session token', note: true },
+          { from: 2, to: 1, y: 780, label: 'callback response payload', color: '#486057' },
+          { from: 1, to: 0, y: 826, label: 'userId + rwgpsAccountId + appSessionToken', color: '#c96d2d', dashed: true },
+        ];
+
+        steps.forEach((step) => {
+          if (step.note) {
+            drawNote(
+              ctx,
+              participants[step.from].x - 120,
+              step.y - 20,
+              240,
+              [step.label],
+              'rgba(201, 109, 45, 0.09)',
+              'rgba(201, 109, 45, 0.18)',
+            );
+            return;
+          }
+          drawMessage(
+            ctx,
+            participants[step.from].x,
+            participants[step.to].x,
+            step.y,
+            step.label,
+            step.color,
+            step.dashed,
+          );
+        });
+
+        drawNote(
+          ctx,
+          width * 0.58,
+          870,
+          width * 0.28,
+          [
+            'Conversation identity stays with Telegram user_id + chat_id.',
+            'Linked account identity is persisted separately and never replaces bot routing identity.',
+          ],
+          'rgba(31, 107, 82, 0.08)',
+          'rgba(31, 107, 82, 0.18)',
+        );
+      }
+
+      drawAuthSequence();
+      window.addEventListener('resize', drawAuthSequence);
+    </script>
+  </body>
+</html>

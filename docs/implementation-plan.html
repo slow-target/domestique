@@ -239,8 +239,8 @@
         margin-top: 18px;
         padding: 14px 16px;
         border-radius: var(--radius-sm);
-        background: rgba(31, 107, 82, 0.06);
-        color: #24493b;
+        background: rgba(255, 255, 255, 0.88);
+        color: #0f1d17;
         line-height: 1.55;
       }
 
@@ -317,7 +317,7 @@
             <ul class="decision-list">
               <li><strong>Hosting:</strong> AWS Lambda plus API Gateway in <code>eu-west-2</code>.</li>
               <li><strong>LLM:</strong> OpenAI first for delivery, Bedrock as a fallback path once Anthropic authorization is cleared.</li>
-              <li><strong>Primary rider channel:</strong> Telegram with text, voice, and live location via bot display name <code>Crank</code> and username <code>@crankbot</code>.</li>
+              <li><strong>Primary rider channel:</strong> Telegram with text, voice, and live location via bot display name <code>Crank</code> and username <code>@FullValueBot</code>.</li>
               <li><strong>Webhook style:</strong> bot-specific environment paths under a single API domain.</li>
               <li><strong>Package manager:</strong> <code>npm</code>.</li>
             </ul>
@@ -458,7 +458,7 @@
               <li><strong>Entrypoint:</strong> concrete deployable Lambda <code>handler</code> export in <code>src/channels/lambda-entrypoint.ts</code> built from environment configuration.</li>
               <li><strong>Gateway compatibility:</strong> adapter supports both HTTP API v2 and REST API v1 event shapes.</li>
               <li><strong>Health check:</strong> shared router now exposes <code>GET /health</code> for readiness and deployment smoke checks.</li>
-              <li><strong>Webhook URLs (locked):</strong> <code>https://api.problemsolver.co.uk/dev/telegram/crank/webhook</code> and <code>https://api.problemsolver.co.uk/prod/telegram/crank/webhook</code>.</li>
+              <li><strong>Webhook URLs (locked):</strong> <code>https://api.problemsolver.co.uk/dev/telegram/fullvaluebot/webhook</code> and <code>https://api.problemsolver.co.uk/prod/telegram/fullvaluebot/webhook</code>.</li>
               <li><strong>Domain strategy:</strong> use custom domain <code>api.problemsolver.co.uk</code> backed by API Gateway custom domain + TLS certificate.</li>
               <li><strong>Ride context loading:</strong> initialize context on cold start.</li>
               <li><strong>Rider flow:</strong> live location plus voice question becomes an agent answer.</li>
@@ -530,21 +530,7 @@
 
           <article class="stage">
             <div class="stage-head">
-              <h3>Stage 10<br />Additional Channels</h3>
-              <span class="badge">Expansion</span>
-            </div>
-            <p class="goal">Goal: support riders who prefer WhatsApp or Discord instead of Telegram.</p>
-            <ul>
-              <li><strong>Channel work:</strong> WhatsApp Cloud API and Discord bot integrations.</li>
-              <li><strong>Shared contract:</strong> one channel-agnostic adapter shape for messages and location.</li>
-              <li><strong>Fallback behavior:</strong> reuse last known position or ask when GPS is missing.</li>
-            </ul>
-            <div class="testable"><strong>Testable:</strong> the same rider question works across more than one messaging app.</div>
-          </article>
-
-          <article class="stage">
-            <div class="stage-head">
-              <h3>Stage 11<br />LEJOG Integration</h3>
+              <h3>Stage 10<br />LEJOG Integration</h3>
               <span class="badge">Data</span>
             </div>
             <p class="goal">Goal: import the LEJOG planning data as a first-class ride context.</p>
@@ -558,7 +544,7 @@
 
           <article class="stage">
             <div class="stage-head">
-              <h3>Stage 12<br />Organizer Notes &amp; RWGPS Cue Sync</h3>
+              <h3>Stage 11<br />Organizer Notes &amp; RWGPS Cue Sync</h3>
               <span class="badge">Operations</span>
             </div>
             <p class="goal">Goal: let route organizers record notes on the road and turn them into RWGPS-ready cues.</p>
@@ -594,10 +580,10 @@
           <article class="card">
             <h2>Later</h2>
             <ul class="decision-list">
-              <li><strong>Radius mode without prepared GPX (Stage 9/10):</strong> impact medium, effort medium.</li>
+              <li><strong>Radius mode without prepared GPX:</strong> impact medium, effort medium.</li>
               <li><strong>Wind and gradient advisory layer (Stage 9):</strong> impact medium, effort medium.</li>
-              <li><strong>Offline-first cached ride brief (Stage 10):</strong> impact high, effort high.</li>
-              <li><strong>Map-layer parity enhancements (post-Stage 10):</strong> impact medium, effort high.</li>
+              <li><strong>Offline-first cached ride brief:</strong> impact high, effort high.</li>
+              <li><strong>Map-layer parity enhancements:</strong> impact medium, effort high.</li>
             </ul>
           </article>
         </div>
@@ -611,7 +597,7 @@
               <li><strong>Hosting:</strong> AWS Lambda plus API Gateway.</li>
               <li><strong>Model provider strategy:</strong> OpenAI now to unblock delivery; Bedrock Claude path stays in-code as a fallback when account authorization is complete.</li>
               <li><strong>Pace model:</strong> flat speed first, elevation adjustment later.</li>
-              <li><strong>Primary rider channel:</strong> Telegram bot <code>Crank</code> (<code>@crankbot</code>).</li>
+              <li><strong>Primary rider channel:</strong> Telegram bot <code>Crank</code> (<code>@FullValueBot</code>).</li>
               <li><strong>Conversation identity:</strong> Telegram <code>user_id</code> plus <code>chat_id</code> for bot flows; Telegram Login Widget only if a web front-end is added later.</li>
               <li><strong>Persistence model:</strong> user and ride documents for preferences, keys, favorites, rides, and conversation history; stored locally by default, with a DynamoDB adapter available for AWS deployment.</li>
               <li><strong>Persistence runtime:</strong> file-backed local document store by default, with a DynamoDB adapter available behind configuration for AWS deployment.</li>
@@ -622,7 +608,6 @@
               <li><strong>Auth boundary:</strong> Telegram IDs route messages, while RWGPS and Cognito handle account linking and secrets.</li>
               <li><strong>Webhook pattern:</strong> bot-specific path by environment under <code>api.problemsolver.co.uk</code>.</li>
               <li><strong>Ride strategy:</strong> set via <code>/ride</code>, allow overrides, expose <code>/list</code> and <code>/ride clear</code>, and expire active context at planned duration + 50%.</li>
-              <li><strong>Future channels:</strong> WhatsApp and Discord.</li>
               <li><strong>Weather source:</strong> Open-Meteo.</li>
             </ul>
           </article>

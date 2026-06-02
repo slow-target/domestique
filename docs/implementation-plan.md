@@ -167,19 +167,7 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 
 ---
 
-## Stage 10 — Additional Channels
-**Goal:** Expand beyond Telegram for riders who prefer other messaging apps.
-
-- [ ] WhatsApp Cloud API integration (Meta Business account required)
-- [ ] Discord bot integration
-- [ ] Channel-agnostic adapter pattern: each channel maps to `{ text, lat?, lon?, ride }` and calls the same agent
-- [ ] Location fallback: if no GPS in message, use last known position or ask
-
-**Testable:** Send a WhatsApp or Discord message, get the same quality answer as via Telegram.
-
----
-
-## Stage 11 — LEJOG Integration
+## Stage 10 — LEJOG Integration
 **Goal:** Import the lejog2026 data as a first-class ride context.
 
 - [ ] Import script: convert lejog2026 CSVs/GPX → domestique `context.json`
@@ -203,7 +191,7 @@ To have something usable for your club ride, focus on:
 6. **Stage 6** — Agent core (Bedrock) ✱
 7. **Stage 7** — Telegram bot + AWS deploy ✱
 
-That's stages 0-2 + 4-7. Stage 3 (OSM services) can be skipped for a first ride — the agent will still answer pace questions without it. Stages 8-11 are post-ride polish.
+That's stages 0-2 + 4-7. Stage 3 (OSM services) can be skipped for a first ride — the agent will still answer pace questions without it. Stages 8-10 are post-ride polish.
 
 ---
 
@@ -221,7 +209,6 @@ That's stages 0-2 + 4-7. Stage 3 (OSM services) can be skipped for a first ride 
 | Observability | Structured command and error logging | Every utterance/command gets a correlation id; exceptions log error details and stack traces, with secrets redacted |
 | Security and engineering | Scan often, refactor regularly | Run security checks after meaningful commits and keep methods small, explicit, and DRY |
 | RWGPS auth | RWGPS is OAuth 2.0 only; use a thin backend OAuth broker with Cognito for app/session boundaries | Prefer standards-based auth where possible, but do not assume OIDC identity claims from RWGPS |
-| Future channels | WhatsApp, Discord | After MVP |
 | RWGPS auth | Auth token (env) → Cognito + OAuth (future) | Token available now |
 | Weather | Open-Meteo | Free, no API key needed |
 | Package manager | npm | |

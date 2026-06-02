@@ -1,0 +1,792 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Domestique Architecture</title>
+    <style>
+      :root {
+        --bg: #f6f1e8;
+        --panel: rgba(255, 252, 246, 0.92);
+        --panel-strong: #fffdf9;
+        --ink: #17241f;
+        --muted: #5b6a63;
+        --line: rgba(23, 36, 31, 0.12);
+        --accent: #1f6b52;
+        --accent-soft: rgba(31, 107, 82, 0.12);
+        --accent-warm: #c96d2d;
+        --accent-warm-soft: rgba(201, 109, 45, 0.12);
+        --shadow: 0 18px 40px rgba(52, 58, 50, 0.08);
+        --radius: 22px;
+        --radius-sm: 14px;
+        --max: 1200px;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif;
+        background:
+          radial-gradient(circle at top left, rgba(201, 109, 45, 0.14), transparent 30%),
+          radial-gradient(circle at top right, rgba(31, 107, 82, 0.18), transparent 24%),
+          linear-gradient(180deg, #f8f4ec 0%, #f2ede2 100%);
+      }
+
+      a {
+        color: inherit;
+        text-decoration-color: rgba(31, 107, 82, 0.35);
+        text-underline-offset: 3px;
+      }
+
+      .page {
+        width: min(calc(100% - 32px), var(--max));
+        margin: 0 auto;
+        padding: 32px 0 56px;
+      }
+
+      .hero {
+        position: relative;
+        overflow: hidden;
+        padding: 34px;
+        border: 1px solid var(--line);
+        border-radius: 28px;
+        background:
+          linear-gradient(145deg, rgba(255, 255, 255, 0.75), rgba(255, 248, 239, 0.9)),
+          linear-gradient(90deg, rgba(31, 107, 82, 0.06), rgba(201, 109, 45, 0.06));
+        box-shadow: var(--shadow);
+      }
+
+      .hero::after {
+        content: "";
+        position: absolute;
+        inset: auto -80px -120px auto;
+        width: 260px;
+        height: 260px;
+        border-radius: 999px;
+        background: radial-gradient(circle, rgba(31, 107, 82, 0.14), transparent 70%);
+      }
+
+      .eyebrow,
+      .pill {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 12px;
+        border-radius: 999px;
+        font: 600 0.88rem/1.1 "Avenir Next", "Segoe UI", sans-serif;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .eyebrow {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .pill {
+        background: rgba(255, 255, 255, 0.78);
+        border: 1px solid var(--line);
+        text-decoration: none;
+      }
+
+      .pill.active {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-weight: 700;
+      }
+
+      h1 {
+        margin-top: 18px;
+        max-width: 10ch;
+        font-size: clamp(2.5rem, 6vw, 4.8rem);
+        line-height: 0.96;
+        letter-spacing: -0.04em;
+      }
+
+      h2 {
+        font-size: clamp(1.5rem, 3vw, 2.2rem);
+        letter-spacing: -0.03em;
+      }
+
+      h3 {
+        font-size: 1.2rem;
+        letter-spacing: -0.02em;
+      }
+
+      p {
+        margin: 0;
+      }
+
+      .hero-copy {
+        max-width: 70ch;
+        margin-top: 18px;
+        color: var(--muted);
+        font-size: 1.05rem;
+        line-height: 1.65;
+      }
+
+      .nav-pills {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 24px;
+      }
+
+      .hero-grid,
+      .section-grid,
+      .two-up {
+        display: grid;
+        gap: 18px;
+      }
+
+      .hero-grid {
+        grid-template-columns: 1.2fr 0.8fr;
+        margin-top: 26px;
+      }
+
+      .section {
+        margin-top: 24px;
+      }
+
+      .section-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: end;
+        gap: 16px;
+        margin-bottom: 14px;
+      }
+
+      .section-header p {
+        max-width: 70ch;
+        color: var(--muted);
+        line-height: 1.6;
+      }
+
+      .section-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+      }
+
+      .two-up {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+
+      .card,
+      .panel,
+      .phase,
+      .callout {
+        padding: 22px;
+        border: 1px solid var(--line);
+        border-radius: var(--radius);
+        box-shadow: var(--shadow);
+      }
+
+      .card,
+      .panel,
+      .callout {
+        background: var(--panel);
+        backdrop-filter: blur(8px);
+      }
+
+      .phase {
+        background: var(--panel-strong);
+      }
+
+      .phase-tag {
+        display: inline-flex;
+        padding: 7px 11px;
+        border-radius: 999px;
+        margin-bottom: 12px;
+        font: 600 0.82rem/1 "Avenir Next", "Segoe UI", sans-serif;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+      }
+
+      .phase-tag.prep {
+        background: var(--accent-soft);
+        color: var(--accent);
+      }
+
+      .phase-tag.companion {
+        background: var(--accent-warm-soft);
+        color: var(--accent-warm);
+      }
+
+      .lede,
+      .small,
+      .muted {
+        color: var(--muted);
+      }
+
+      .lede {
+        margin-top: 10px;
+        line-height: 1.65;
+      }
+
+      .small {
+        font-size: 0.96rem;
+        line-height: 1.55;
+      }
+
+      ul,
+      ol {
+        margin: 16px 0 0;
+        padding: 0;
+        list-style: none;
+      }
+
+      li {
+        position: relative;
+        margin-top: 10px;
+        padding-left: 20px;
+        line-height: 1.55;
+      }
+
+      li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.72em;
+        width: 8px;
+        height: 8px;
+        border-radius: 999px;
+        background: var(--accent);
+        transform: translateY(-50%);
+      }
+
+      .steps li {
+        padding-left: 38px;
+      }
+
+      .steps li::before {
+        content: attr(data-step);
+        top: 0.95em;
+        width: 24px;
+        height: 24px;
+        display: grid;
+        place-items: center;
+        color: white;
+        font: 700 0.8rem/1 "Avenir Next", "Segoe UI", sans-serif;
+      }
+
+      .steps li:nth-child(odd)::before {
+        background: var(--accent);
+      }
+
+      .steps li:nth-child(even)::before {
+        background: var(--accent-warm);
+      }
+
+      .canvas-card {
+        padding: 0;
+        overflow: hidden;
+      }
+
+      .canvas-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: start;
+        padding: 22px 22px 12px;
+      }
+
+      .canvas-wrap {
+        padding: 0 10px 14px;
+      }
+
+      canvas {
+        display: block;
+        width: 100%;
+        height: auto;
+        border-radius: 18px;
+        background:
+          radial-gradient(circle at 10% 0%, rgba(31, 107, 82, 0.06), transparent 28%),
+          linear-gradient(180deg, rgba(255, 255, 255, 0.72), rgba(251, 247, 241, 0.96));
+      }
+
+      .key-metrics {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 18px;
+      }
+
+      .metric {
+        padding: 14px;
+        border-radius: 18px;
+        border: 1px solid var(--line);
+        background: rgba(255, 255, 255, 0.62);
+      }
+
+      .metric strong {
+        display: block;
+        font: 700 1.4rem/1.1 "Avenir Next", "Segoe UI", sans-serif;
+        letter-spacing: -0.03em;
+      }
+
+      .metric span {
+        display: block;
+        margin-top: 8px;
+        color: var(--muted);
+        font-size: 0.92rem;
+        line-height: 1.45;
+      }
+
+      .code-block {
+        margin-top: 16px;
+        padding: 16px;
+        overflow-x: auto;
+        border-radius: var(--radius-sm);
+        border: 1px solid rgba(23, 36, 31, 0.08);
+        background: #f7f2e8;
+        color: #20322b;
+        font: 500 0.94rem/1.55 "SFMono-Regular", "Menlo", monospace;
+      }
+
+      .footer-note {
+        margin-top: 18px;
+        padding: 16px 18px;
+        border-radius: var(--radius-sm);
+        background: rgba(201, 109, 45, 0.08);
+        color: #2b1605;
+        line-height: 1.6;
+      }
+
+      @media (max-width: 960px) {
+        .hero-grid,
+        .section-grid,
+        .two-up,
+        .key-metrics {
+          grid-template-columns: 1fr;
+        }
+
+        .section-header,
+        .canvas-head {
+          align-items: start;
+          flex-direction: column;
+        }
+      }
+
+      @media (max-width: 720px) {
+        .page {
+          width: min(calc(100% - 20px), var(--max));
+          padding-top: 18px;
+        }
+
+        .hero,
+        .card,
+        .panel,
+        .phase,
+        .callout {
+          padding: 18px;
+          border-radius: 20px;
+        }
+
+        .canvas-head {
+          padding: 18px 18px 10px;
+        }
+
+        .canvas-wrap {
+          padding: 0 8px 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main class="page">
+      <section class="hero">
+        <span class="eyebrow">Domestique docs</span>
+        <h1>Architecture as a working system.</h1>
+        <p class="hero-copy">
+          Domestique has two distinct halves: a deterministic prep pipeline that turns route data into ride
+          context, and a live companion runtime that turns rider messages, GPS, and account state into answers.
+          This page makes that split explicit and shows how the deployed pieces fit together.
+        </p>
+        <nav class="nav-pills" aria-label="Documentation pages">
+          <a class="pill active" href="./architecture.html">Architecture</a>
+          <a class="pill" href="./auth-flow.html">Auth flow</a>
+          <a class="pill" href="./implementation-plan.html">Implementation plan</a>
+        </nav>
+        <div class="hero-grid">
+          <article class="card">
+            <h2>Current shape</h2>
+            <p class="lede">
+              Prep stays deterministic and batch-oriented. The runtime stays channel-agnostic behind shared HTTP
+              routing and a Lambda adapter. Telegram is the current rider-facing channel; RWGPS linking is a
+              separate account capability with its own identity boundary.
+            </p>
+            <div class="key-metrics">
+              <div class="metric">
+                <strong>2</strong>
+                <span>Operating phases: prep before the ride, companion during the ride.</span>
+              </div>
+              <div class="metric">
+                <strong>1</strong>
+                <span>Shared HTTP router handling channel, API, health, and auth endpoints.</span>
+              </div>
+              <div class="metric">
+                <strong>2</strong>
+                <span>Identity layers: Telegram conversation identity and brokered app/account identity.</span>
+              </div>
+            </div>
+          </article>
+          <aside class="callout">
+            <h2>Read this with</h2>
+            <ul>
+              <li>The prep pipeline is deterministic by design: route in, context out.</li>
+              <li>The live runtime is stateful: latest position, user preferences, ride state, and linked RWGPS account data.</li>
+              <li>The detailed RWGPS linking and session token exchange lives on the dedicated <a href="./auth-flow.html">auth flow page</a>.</li>
+            </ul>
+          </aside>
+        </div>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <div>
+            <h2>System overview</h2>
+            <p>A canvas-rendered map of the prep and runtime halves, plus the deployed AWS boundary.</p>
+          </div>
+        </div>
+        <article class="panel canvas-card">
+          <div class="canvas-head">
+            <div>
+              <h3>Prep and companion architecture</h3>
+              <p class="small">The diagram emphasizes where determinism ends and live state begins.</p>
+            </div>
+          </div>
+          <div class="canvas-wrap">
+            <canvas id="architecture-canvas" width="1200" height="720" aria-label="Architecture diagram"></canvas>
+          </div>
+        </article>
+      </section>
+
+      <section class="section two-up">
+        <article class="phase">
+          <span class="phase-tag prep">Prep phase</span>
+          <h2>Build the ride context once.</h2>
+          <p class="lede">
+            Prep starts from a RWGPS route URL or a GPX file, then normalizes, simplifies, enriches, and schedules
+            the route into a single context bundle that the runtime can load quickly.
+          </p>
+          <ol class="steps">
+            <li data-step="1">Ingest RWGPS or GPX into a shared internal trackpoint format.</li>
+            <li data-step="2">Simplify geometry and preserve cumulative distance and elevation.</li>
+            <li data-step="3">Fetch corridor services and snap them back to route distance.</li>
+            <li data-step="4">Compute a pace schedule from start time and target speed.</li>
+            <li data-step="5">Bundle everything into `rides/&lt;name&gt;/context.json`.</li>
+          </ol>
+          <div class="footer-note">
+            Current route import still supports env-scoped RWGPS credentials. Private-route access through user-linked
+            brokered tokens is the next auth-aware prep step.
+          </div>
+        </article>
+
+        <article class="phase">
+          <span class="phase-tag companion">Companion phase</span>
+          <h2>Answer rider questions with live state.</h2>
+          <p class="lede">
+            The runtime receives Telegram or API input, resolves the rider identity and current context, then calls the
+            shared agent and tools to answer with current pace, nearby services, schedule context, or future weather/search data.
+          </p>
+          <ul>
+            <li>Shared HTTP router handles `/ask`, `/telegram/webhook`, `/rwgps/link/start`, `/rwgps/callback`, and `/health`.</li>
+            <li>Lambda adapter normalizes API Gateway v1 and v2 events before routing.</li>
+            <li>Per-user persistence stores preferences, history, linked account data, and active ride state.</li>
+            <li>Structured logging carries request and user correlation IDs through ingress and handler logic.</li>
+            <li>Agent tools stay deterministic around route snapping, schedule lookup, and nearby service queries.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section">
+        <div class="section-header">
+          <div>
+            <h2>Runtime boundaries</h2>
+            <p>These boundaries matter because they explain where the system stays stateless and where it does not.</p>
+          </div>
+        </div>
+        <div class="section-grid">
+          <article class="card">
+            <h3>Channel boundary</h3>
+            <p class="lede">Channels only translate incoming messages into a shared request shape and return responses back to the rider.</p>
+            <ul>
+              <li>Telegram carries text, voice-derived text, and live location.</li>
+              <li>The REST API gives a thin integration path for tests and future clients.</li>
+              <li>Future channels should stay adapters, not new copies of the agent runtime.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <h3>Identity boundary</h3>
+            <p class="lede">Telegram identity routes conversation state. Linked account identity authorizes private RWGPS access and secrets.</p>
+            <ul>
+              <li>Telegram `user_id` plus `chat_id` remains the conversation anchor.</li>
+              <li>RWGPS linking issues a brokered app session token after OAuth completion.</li>
+              <li>Tokens are persisted encrypted at rest when `APP_DATA_ENCRYPTION_KEY` is configured.</li>
+            </ul>
+          </article>
+          <article class="card">
+            <h3>Deployment boundary</h3>
+            <p class="lede">Lambda and API Gateway form the public ingress. Bedrock and persistent state are internal dependencies.</p>
+            <ul>
+              <li>API Gateway normalizes public HTTP into Lambda events.</li>
+              <li>Lambda loads config, routes requests, and invokes the agent.</li>
+              <li>State storage is file-backed locally and can move behind DynamoDB in AWS.</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="section two-up">
+        <article class="panel">
+          <h2>Ride data model</h2>
+          <p class="lede">The context bundle is the contract between prep and the runtime.</p>
+          <pre class="code-block">meta: { name, target_pace_kmh, start_time, total_distance_km, total_elevation_m }
+route.points[]: { lat, lon, ele, km }
+schedule[]: { km, expected_time, elevation_m }
+controls[]: { name, km, opens, closes, type }
+services: { food, bike_shops, stations, water, toilets }</pre>
+        </article>
+
+        <article class="panel">
+          <h2>Deployment notes</h2>
+          <p class="lede">The deployed shape is intentionally small so it stays cheap and easy to reason about.</p>
+          <ul>
+            <li>Lambda plus API Gateway forms the single ingress layer today.</li>
+            <li>Bedrock is the only LLM dependency and remains behind the shared runtime.</li>
+            <li>Cognito is still a future deployment concern for public endpoint protection and token exchange.</li>
+            <li>For a single active ride, context can be loaded on cold start from the deployment package or S3.</li>
+          </ul>
+        </article>
+      </section>
+    </main>
+
+    <script>
+      const architectureCanvas = document.getElementById('architecture-canvas');
+
+      function fitCanvas(canvas, logicalWidth, logicalHeight) {
+        const ratio = window.devicePixelRatio || 1;
+        const bounds = canvas.getBoundingClientRect();
+        const width = Math.max(320, Math.floor(bounds.width || logicalWidth));
+        const height = Math.round((logicalHeight / logicalWidth) * width);
+        canvas.width = Math.round(width * ratio);
+        canvas.height = Math.round(height * ratio);
+        canvas.style.height = `${height}px`;
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+        return { ctx, width, height };
+      }
+
+      function roundRectPath(ctx, x, y, width, height, radius) {
+        const r = Math.min(radius, width / 2, height / 2);
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + width, y, x + width, y + height, r);
+        ctx.arcTo(x + width, y + height, x, y + height, r);
+        ctx.arcTo(x, y + height, x, y, r);
+        ctx.arcTo(x, y, x + width, y, r);
+        ctx.closePath();
+      }
+
+      function drawCard(ctx, card) {
+        roundRectPath(ctx, card.x, card.y, card.width, card.height, 18);
+        ctx.fillStyle = card.theme.fill;
+        ctx.strokeStyle = card.theme.stroke;
+        ctx.lineWidth = 1;
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = card.theme.kicker;
+        ctx.font = '600 13px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.fillText(card.title, card.x + 16, card.y + 24);
+
+        ctx.fillStyle = '#17241f';
+        ctx.font = '500 13px "Avenir Next", "Segoe UI", sans-serif';
+        card.lines.forEach((line, index) => {
+          ctx.fillText(line, card.x + 16, card.y + 50 + index * 18);
+        });
+      }
+
+      function drawArrow(ctx, fromX, fromY, toX, toY, label, color) {
+        const head = 8;
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(fromX, fromY);
+        ctx.lineTo(toX, toY);
+        ctx.stroke();
+
+        const angle = Math.atan2(toY - fromY, toX - fromX);
+        ctx.beginPath();
+        ctx.moveTo(toX, toY);
+        ctx.lineTo(toX - head * Math.cos(angle - Math.PI / 6), toY - head * Math.sin(angle - Math.PI / 6));
+        ctx.lineTo(toX - head * Math.cos(angle + Math.PI / 6), toY - head * Math.sin(angle + Math.PI / 6));
+        ctx.closePath();
+        ctx.fill();
+
+        if (label) {
+          const lx = (fromX + toX) / 2;
+          const ly = (fromY + toY) / 2 - 10;
+          ctx.fillStyle = '#486057';
+          ctx.font = '500 12px "Avenir Next", "Segoe UI", sans-serif';
+          ctx.fillText(label, lx - ctx.measureText(label).width / 2, ly);
+        }
+      }
+
+      function drawArchitecture() {
+        const { ctx, width, height } = fitCanvas(architectureCanvas, 1200, 720);
+        ctx.clearRect(0, 0, width, height);
+
+        const prepTheme = {
+          fill: 'rgba(31, 107, 82, 0.09)',
+          stroke: 'rgba(31, 107, 82, 0.18)',
+          kicker: '#1f6b52',
+        };
+        const warmTheme = {
+          fill: 'rgba(201, 109, 45, 0.1)',
+          stroke: 'rgba(201, 109, 45, 0.18)',
+          kicker: '#c96d2d',
+        };
+        const neutralTheme = {
+          fill: 'rgba(255, 255, 255, 0.7)',
+          stroke: 'rgba(23, 36, 31, 0.12)',
+          kicker: '#385248',
+        };
+
+        roundRectPath(ctx, 18, 18, width - 36, height * 0.42, 24);
+        ctx.fillStyle = 'rgba(31, 107, 82, 0.05)';
+        ctx.fill();
+
+        roundRectPath(ctx, 18, height * 0.47, width - 36, height * 0.45, 24);
+        ctx.fillStyle = 'rgba(201, 109, 45, 0.05)';
+        ctx.fill();
+
+        ctx.fillStyle = '#1f6b52';
+        ctx.font = '700 16px "Avenir Next", "Segoe UI", sans-serif';
+        ctx.fillText('Prep phase', 36, 46);
+        ctx.fillStyle = '#c96d2d';
+        ctx.fillText('Companion phase', 36, height * 0.47 + 28);
+
+        const cardWidth = Math.min(220, (width - 140) / 4);
+        const gap = Math.min(28, (width - 4 * cardWidth - 80) / 3);
+        const topY = 86;
+        const leftX = 36;
+
+        drawCard(ctx, {
+          x: leftX,
+          y: topY,
+          width: cardWidth,
+          height: 120,
+          title: 'Inputs',
+          lines: ['RWGPS URL or GPX', 'pace target', 'start time', 'controls'],
+          theme: neutralTheme,
+        });
+        drawCard(ctx, {
+          x: leftX + (cardWidth + gap),
+          y: topY,
+          width: cardWidth,
+          height: 120,
+          title: 'Prepare CLI',
+          lines: ['ingest route', 'simplify geometry', 'fetch services'],
+          theme: prepTheme,
+        });
+        drawCard(ctx, {
+          x: leftX + 2 * (cardWidth + gap),
+          y: topY,
+          width: cardWidth,
+          height: 120,
+          title: 'Schedule + bundle',
+          lines: ['build pace table', 'attach metadata', 'persist context'],
+          theme: prepTheme,
+        });
+        drawCard(ctx, {
+          x: leftX + 3 * (cardWidth + gap),
+          y: topY,
+          width: cardWidth,
+          height: 120,
+          title: 'Ride context',
+          lines: ['rides/<name>/context.json', 'route + schedule', 'services + controls'],
+          theme: neutralTheme,
+        });
+
+        drawArrow(ctx, leftX + cardWidth, topY + 60, leftX + cardWidth + gap, topY + 60, 'route prep', '#1f6b52');
+        drawArrow(ctx, leftX + 2 * cardWidth + gap, topY + 60, leftX + 2 * (cardWidth + gap), topY + 60, 'bundle', '#1f6b52');
+        drawArrow(ctx, leftX + 3 * cardWidth + 2 * gap, topY + 60, leftX + 3 * (cardWidth + gap), topY + 60, 'load later', '#1f6b52');
+
+        const lowerY = height * 0.47 + 72;
+        const lowerCardWidth = Math.min(180, (width - 170) / 5);
+        const lowerGap = Math.min(20, (width - 5 * lowerCardWidth - 72) / 4);
+
+        drawCard(ctx, {
+          x: 36,
+          y: lowerY,
+          width: lowerCardWidth,
+          height: 126,
+          title: 'Rider + channels',
+          lines: ['Telegram', 'REST API', 'voice, text, GPS'],
+          theme: warmTheme,
+        });
+        drawCard(ctx, {
+          x: 36 + lowerCardWidth + lowerGap,
+          y: lowerY,
+          width: lowerCardWidth,
+          height: 126,
+          title: 'Ingress',
+          lines: ['API Gateway', 'Lambda adapter', 'HTTP router'],
+          theme: neutralTheme,
+        });
+        drawCard(ctx, {
+          x: 36 + 2 * (lowerCardWidth + lowerGap),
+          y: lowerY,
+          width: lowerCardWidth,
+          height: 126,
+          title: 'Runtime',
+          lines: ['handlers', 'user store', 'request logging'],
+          theme: warmTheme,
+        });
+        drawCard(ctx, {
+          x: 36 + 3 * (lowerCardWidth + lowerGap),
+          y: lowerY,
+          width: lowerCardWidth,
+          height: 126,
+          title: 'Agent',
+          lines: ['Bedrock Claude', 'pace, nearby, schedule', 'weather, search'],
+          theme: neutralTheme,
+        });
+        drawCard(ctx, {
+          x: 36 + 4 * (lowerCardWidth + lowerGap),
+          y: lowerY,
+          width: lowerCardWidth,
+          height: 126,
+          title: 'Account systems',
+          lines: ['RWGPS broker', 'encrypted tokens', 'future Cognito'],
+          theme: warmTheme,
+        });
+
+        drawArrow(ctx, 36 + lowerCardWidth, lowerY + 63, 36 + lowerCardWidth + lowerGap, lowerY + 63, 'HTTP event', '#c96d2d');
+        drawArrow(ctx, 36 + 2 * lowerCardWidth + lowerGap, lowerY + 63, 36 + 2 * (lowerCardWidth + lowerGap), lowerY + 63, 'normalized', '#c96d2d');
+        drawArrow(ctx, 36 + 3 * lowerCardWidth + 2 * lowerGap, lowerY + 63, 36 + 3 * (lowerCardWidth + lowerGap), lowerY + 63, 'tool calls', '#c96d2d');
+        drawArrow(ctx, 36 + 4 * lowerCardWidth + 3 * lowerGap, lowerY + 63, 36 + 4 * (lowerCardWidth + lowerGap), lowerY + 63, 'linked account', '#c96d2d');
+
+        drawArrow(ctx, width * 0.68, topY + 120, width * 0.68, lowerY - 12, 'context loaded at runtime', '#486057');
+      }
+
+      drawArchitecture();
+      window.addEventListener('resize', drawArchitecture);
+    </script>
+  </body>
+</html>
