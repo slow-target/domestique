@@ -13,6 +13,23 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
+      - name: Detect OpenAPI input changes
+        id: openapi_changes
+        run: |
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            base_ref="origin/${{ github.base_ref }}"
+            git fetch origin "${{ github.base_ref }}" --depth=1
+            changed_files=$(git diff --name-only "$base_ref"...HEAD)
+          else
+            changed_files=$(git diff --name-only "${{ github.event.before }}" "${{ github.sha }}")
+          fi
+
+          if echo "$changed_files" | grep -Eq '^(docs/openapi\.yaml|scripts/fix-openapi-zod-output\.mjs|package\.json|package-lock\.json)$'; then
+            echo "run_openapi_check=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run_openapi_check=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -21,6 +38,10 @@ jobs:
 
       - name: Install
         run: npm ci
+
+      - name: Check generated OpenAPI artifacts
+        if: steps.openapi_changes.outputs.run_openapi_check == 'true'
+        run: npm run openapi:check
 
       - name: Lint
         run: npm run lint

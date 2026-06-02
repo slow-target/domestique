@@ -14,6 +14,7 @@
     "lint": "eslint .",
     "openapi:generate:zod": "openapi-zod docs/openapi.yaml -o src/generated/domestique-zod.ts && node scripts/fix-openapi-zod-output.mjs",
     "openapi:generate": "npm run openapi:generate:zod",
+    "openapi:check": "npm run openapi:generate && git diff --exit-code -- src/generated",
     "prepare:ride": "tsx cli/prepare.ts",
     "security:audit": "npm audit --audit-level=moderate",
     "security:prod": "npm audit --omit=dev --audit-level=moderate",

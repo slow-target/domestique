@@ -58,10 +58,23 @@ HTTP contracts are defined in `docs/openapi.yaml` and generated into Zod schemas
 - `src/generated/domestique-zod.ts`
 - `src/generated/domestique-types.ts` (TypeScript types inferred from generated Zod schemas)
 
-Regenerate after changing the OpenAPI spec:
+Local regenerate flow after changing the OpenAPI spec or generator inputs:
 
 ```bash
 npm run openapi:generate
+```
+
+That command updates the checked-in generated files under `src/generated/`.
+
+When you change `docs/openapi.yaml`, also commit the resulting updates to:
+
+- `src/generated/domestique-zod.ts`
+- `src/generated/domestique-types.ts`
+
+Recommended local check before committing spec changes:
+
+```bash
+npm run openapi:check
 ```
 
 Runtime request/response validation in the HTTP router uses these generated Zod schemas so handlers are checked at runtime and types stay aligned with the spec.
