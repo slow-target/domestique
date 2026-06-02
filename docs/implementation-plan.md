@@ -100,13 +100,12 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 ## Stage 7 — Telegram Bot + AWS Deployment
 **Goal:** Talk to Domestique from your Android phone via Telegram.
 
-- [ ] `src/channels/telegram.ts` — Telegram Bot API: handle text, voice, and location messages
-- [ ] `src/channels/webhook.ts` — Lambda handler for Telegram webhook
-- [ ] `src/channels/api.ts` — Lambda handler: POST `/ask` (REST API, for testing/future channels)
 - [x] `src/channels/telegram.ts` — Telegram Bot API: handle text, voice, and location messages
 - [x] `src/channels/webhook.ts` — Lambda handler for Telegram webhook
 - [x] `src/channels/api.ts` — Lambda handler: POST `/ask` (REST API, for testing/future channels)
 - [x] `src/channels/lambda-http.ts` — API Gateway/Lambda adapter routing `/ask`, Telegram webhook, and RWGPS auth endpoints
+- [x] `src/channels/lambda-entrypoint.ts` — concrete deployable Lambda `handler` created from environment configuration
+- [x] Lambda adapter supports both API Gateway HTTP API (v2) and REST API (v1) event shapes
 - [ ] Create Telegram bot via @BotFather, store token in `.env`
 - [ ] AWS CDK or SAM template for Lambda + API Gateway
 - [ ] Register Telegram webhook URL → API Gateway endpoint
