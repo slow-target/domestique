@@ -142,6 +142,7 @@ RWGPS auth token is available (`RWGPS_AUTH_TOKEN` in `.env`). Future: RWGPS OAut
 
 - [x] Implement RWGPS OAuth broker core (authorization URL builder, code exchange, callback handler, and broker-issued app session token minting).
 - [x] Add API-facing handlers for starting link flow and completing OAuth callbacks.
+- [x] Wire endpoint-ready HTTP routing for `/ask`, `/telegram/webhook`, `/rwgps/link/start`, and `/rwgps/callback`.
 - [ ] Create Cognito User Pool
 - [ ] Register RWGPS as an OAuth identity provider in Cognito
 - [ ] Token exchange: Cognito ID token → access RWGPS API on behalf of user

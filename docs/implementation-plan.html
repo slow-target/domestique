@@ -497,6 +497,7 @@
             <ul>
               <li><strong>Broker core:</strong> implemented authorization URL builder, code exchange, callback handler, and broker-issued app session token minting in the auth module.</li>
               <li><strong>API handlers:</strong> implemented endpoint-ready handlers to start the RWGPS link flow and complete OAuth callbacks.</li>
+              <li><strong>Route wiring:</strong> implemented HTTP routing for <code>/ask</code>, <code>/telegram/webhook</code>, <code>/rwgps/link/start</code>, and <code>/rwgps/callback</code>.</li>
               <li><strong>RWGPS app registration:</strong> create or update RWGPS API client before Cognito federation work starts.</li>
               <li><strong>RWGPS required URLs:</strong> configure application URL, webhook URL, and all redirect URIs for every active environment.</li>
               <li><strong>URL template to fill in:</strong> Dev application URL <code>https://&lt;dev-domain&gt;</code>, dev webhook URL <code>https://&lt;dev-domain&gt;/channels/rwgps/webhook</code>, dev redirect URI <code>https://&lt;dev-cognito-domain&gt;/oauth2/idpresponse</code>; Prod application URL <code>https://&lt;prod-domain&gt;</code>, prod webhook URL <code>https://&lt;prod-domain&gt;/channels/rwgps/webhook</code>, prod redirect URI <code>https://&lt;prod-cognito-domain&gt;/oauth2/idpresponse</code>.</li>
