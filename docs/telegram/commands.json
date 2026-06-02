@@ -1,5 +1,13 @@
 [
   {
+    "command": "link",
+    "description": "Link your RWGPS account"
+  },
+  {
+    "command": "prepare",
+    "description": "Prepare a ride context from an RWGPS route"
+  },
+  {
     "command": "about",
     "description": "Show app status, bot identity, and active ride context"
   },

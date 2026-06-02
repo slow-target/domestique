@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { InMemoryRideSessionStore } from '../ride-session.js';
 import { handleTelegramWebhook } from '../webhook.js';
 import { getAppStatus } from '../../app/app-info.js';
+import { InMemoryAppStateStore } from '../../app/user-store.js';
 
 describe('handleTelegramWebhook', () => {
   it('sends agent answer when ride and location are present', async () => {
@@ -175,5 +176,116 @@ describe('handleTelegramWebhook', () => {
     expect(sent[0]?.text).toContain('Ride start: 2026-07-01T08:00:00Z');
     expect(sent[0]?.text).toContain('Target pace: 25 km/h');
     expect(sent[0]?.text).toContain('Contingency: 120 min');
+  });
+
+  it('returns RWGPS authorize URL for /link', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+
+    await handleTelegramWebhook(
+      {
+        update_id: 4,
+        message: {
+          date: 1_717_000_000,
+          chat: { id: 123 },
+          text: '/link',
+        },
+      },
+      {
+        botToken: 'token',
+        startRwgpsLink: async ({ userId }) => ({
+          authorizeUrl: `https://ridewithgps.com/oauth/authorize?state=${userId}`,
+          stateToken: 'state-token',
+        }),
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(sent[0]?.text).toContain('Link your RWGPS account:');
+    expect(sent[0]?.text).toContain('https://ridewithgps.com/oauth/authorize?state=123');
+    expect(sent[0]?.text).toContain('/prepare latest --start <ISO> --pace <kmh>');
+  });
+
+  it('returns service-unavailable guidance when /link startup fails', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+
+    await handleTelegramWebhook(
+      {
+        update_id: 5,
+        message: {
+          date: 1_717_000_000,
+          chat: { id: 123 },
+          text: '/link',
+        },
+      },
+      {
+        botToken: 'token',
+        startRwgpsLink: async () => {
+          throw new Error('missing oauth env');
+        },
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(sent[0]?.text).toContain('RWGPS linking is unavailable right now');
+  });
+
+  it('runs /prepare and returns activation guidance when RWGPS token exists', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+    const appStateStore = new InMemoryAppStateStore();
+    appStateStore.setRwgpsToken('123', { accessToken: 'token-1' }, '2026-06-02T23:00:00Z');
+
+    await handleTelegramWebhook(
+      {
+        update_id: 6,
+        message: {
+          date: 1_717_000_000,
+          chat: { id: 123 },
+          text: '/prepare 54614936 --start 2026-06-05T07:00:00Z --pace 18 --name exmoor-flat',
+        },
+      },
+      {
+        botToken: 'token',
+        appStateStore,
+        prepareFromRwgps: async (input) => ({
+          rideName: input.rideName,
+          filePath: 'rides/exmoor-flat/context.json',
+          totalDistanceKm: 200,
+          finishIso: '2026-06-05T18:07:00.000Z',
+        }),
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(sent[0]?.text).toContain('Prepared ride context: exmoor-flat');
+    expect(sent[0]?.text).toContain('/ride exmoor-flat --start 2026-06-05T07:00:00.000Z --pace 18');
+  });
+
+  it('returns /link guidance for /prepare when token is missing', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+
+    await handleTelegramWebhook(
+      {
+        update_id: 7,
+        message: {
+          date: 1_717_000_000,
+          chat: { id: 123 },
+          text: '/prepare 54614936 --start 2026-06-05T07:00:00Z --pace 18',
+        },
+      },
+      {
+        botToken: 'token',
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(sent[0]?.text).toContain('Run /link first');
   });
 });

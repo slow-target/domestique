@@ -135,4 +135,24 @@ describe('ride-session commands', () => {
     expect(cancelled.replyText).toContain('cancelled');
     expect(store.getPending('chat-5')).toBeUndefined();
   });
+
+  it('returns a specific guidance message when ride preparation fails', async () => {
+    const store = new InMemoryRideSessionStore();
+
+    const result = await handleRideCommand(
+      'chat-6',
+      '/ride exmoor-flat --start 2026-06-05T07:00 --pace 18',
+      '2026-06-02T23:10:00Z',
+      {
+        sessionStore: store,
+        prepareRide: async () => {
+          throw new Error('ride context not found');
+        },
+      },
+    );
+
+    expect(result.handled).toBe(true);
+    expect(result.replyText).toContain('Could not prepare ride "exmoor-flat"');
+    expect(store.get('chat-6', '2026-06-02T23:10:00Z')).toBeUndefined();
+  });
 });

@@ -251,12 +251,13 @@ async function runRideSetCommand(
     };
   }
 
-  const prepare = deps.prepareRide ?? defaultPrepareRide;
-  const session = await prepare({
-    rideName: parsed.rideName,
-    startIso: parsed.startIso,
-    paceKmh: parsed.paceKmh,
-  });
+  const session = await prepareRideSession(parsed.rideName, parsed.startIso, parsed.paceKmh, deps);
+  if ('error' in session) {
+    return {
+      handled: true,
+      replyText: session.error,
+    };
+  }
 
   store?.set(chatId, session);
   store?.addRecent(chatId, session.rideName);
@@ -316,12 +317,13 @@ async function continuePendingRideSetup(
     };
   }
 
-  const prepare = deps.prepareRide ?? defaultPrepareRide;
-  const session = await prepare({
-    rideName: next.rideName,
-    startIso: next.startIso,
-    paceKmh: next.paceKmh,
-  });
+  const session = await prepareRideSession(next.rideName, next.startIso, next.paceKmh, deps);
+  if ('error' in session) {
+    return {
+      handled: true,
+      replyText: session.error,
+    };
+  }
 
   store?.set(chatId, session);
   store?.addRecent(chatId, session.rideName);
@@ -432,6 +434,27 @@ function parsePace(value: string): number | undefined {
   }
 
   return parsed;
+}
+
+async function prepareRideSession(
+  rideName: string,
+  startIso: string,
+  paceKmh: number,
+  deps: RideCommandDependencies,
+): Promise<RidePreparationResult | { error: string }> {
+  const prepare = deps.prepareRide ?? defaultPrepareRide;
+
+  try {
+    return await prepare({
+      rideName,
+      startIso,
+      paceKmh,
+    });
+  } catch {
+    return {
+      error: `Could not prepare ride "${rideName}". Check the ride name with /list or prepare that ride context first.`,
+    };
+  }
 }
 
 async function defaultPrepareRide(input: RidePreparationInput): Promise<RidePreparationResult> {

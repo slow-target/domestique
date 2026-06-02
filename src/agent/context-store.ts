@@ -10,7 +10,7 @@ export async function loadRideContext(
   rideName: string,
   options: LoadRideContextOptions = {},
 ): Promise<RideContext> {
-  const ridesDir = options.ridesDir ?? 'rides';
+  const ridesDir = options.ridesDir ?? process.env.DOMESTIQUE_RIDES_DIR ?? 'rides';
   const filePath = resolve(ridesDir, rideName, 'context.json');
 
   let raw: string;

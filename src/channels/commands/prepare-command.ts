@@ -1,0 +1,224 @@
+import { mkdir, writeFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
+import type { AppStateStore } from '../../app/user-store.js';
+import type { AppLogger } from '../../observability/logger.js';
+import { buildContext } from '../../prep/build-context.js';
+import { calcSchedule } from '../../prep/calc-schedule.js';
+import { ingestRwgps, parseRwgpsUrl } from '../../prep/ingest-rwgps.js';
+import { simplifyRoute } from '../../prep/simplify-route.js';
+import type { sendTelegramMessage } from '../telegram.js';
+
+interface PrepareArgs {
+  sourceToken?: string;
+  startIso?: string;
+  paceKmh?: number;
+  rideName?: string;
+}
+
+export interface PrepareRwgpsInput {
+  actorId: string;
+  routeId: number;
+  paceKmh: number;
+  startIso: string;
+  rideName: string;
+  authToken: string;
+}
+
+export interface PrepareRwgpsResult {
+  rideName: string;
+  filePath: string;
+  totalDistanceKm: number;
+  finishIso: string;
+}
+
+export interface PrepareCommandInput {
+  text: string;
+  actorId: string;
+  chatId: string;
+  timestampIso: string;
+  botToken: string;
+  appStateStore: AppStateStore;
+  sendMessage: typeof sendTelegramMessage;
+  logger?: AppLogger;
+  prepareFromRwgps?: (input: PrepareRwgpsInput) => Promise<PrepareRwgpsResult>;
+}
+
+export async function handlePrepareCommand(input: PrepareCommandInput): Promise<boolean> {
+  if (!isPrepareCommand(input.text)) {
+    return false;
+  }
+
+  const args = parsePrepareArgs(input.text);
+  const usage =
+    'Usage: /prepare <rwgps-route-id|rwgps-url> --start <ISO> --pace <kmh> [--name <ride-name>]';
+
+  if (!args.sourceToken || !args.startIso || !args.paceKmh) {
+    await respond(input, usage);
+    return true;
+  }
+
+  const parsedStart = new Date(args.startIso);
+  if (Number.isNaN(parsedStart.getTime())) {
+    await respond(input, `Invalid --start value: ${args.startIso}. Use ISO datetime like 2026-07-01T08:00:00Z.`);
+    return true;
+  }
+
+  if (!Number.isFinite(args.paceKmh) || args.paceKmh <= 0) {
+    await respond(input, 'Invalid --pace value. It must be a positive number in km/h.');
+    return true;
+  }
+
+  const routeId = resolveRouteId(args.sourceToken);
+  if (!routeId) {
+    await respond(input, 'Could not resolve route id. Provide a numeric RWGPS route id or RWGPS route URL.');
+    return true;
+  }
+
+  const user = await input.appStateStore.getUser(input.actorId);
+  const authToken = user?.rwgps.accessToken ?? user?.rwgps.apiKey ?? process.env.RWGPS_AUTH_TOKEN;
+  if (!authToken) {
+    await respond(input, 'No RWGPS token found for your account. Run /link first, then retry /prepare.');
+    return true;
+  }
+
+  const rideName = normalizeRideName(args.rideName ?? `rwgps-${routeId}`);
+  const prepareFromRwgps = input.prepareFromRwgps ?? defaultPrepareFromRwgps;
+
+  try {
+    const result = await prepareFromRwgps({
+      actorId: input.actorId,
+      routeId,
+      paceKmh: args.paceKmh,
+      startIso: parsedStart.toISOString(),
+      rideName,
+      authToken,
+    });
+
+    await respond(
+      input,
+      [
+        `Prepared ride context: ${result.rideName}`,
+        `Distance: ${result.totalDistanceKm.toFixed(1)} km`,
+        `Expected finish: ${result.finishIso}`,
+        `Stored at: ${result.filePath}`,
+        '',
+        `Next: /ride ${result.rideName} --start ${parsedStart.toISOString()} --pace ${args.paceKmh}`,
+      ].join('\n'),
+      result.rideName,
+    );
+    return true;
+  } catch (error) {
+    input.logger?.error('telegram.prepare.failed', error, {
+      actorId: input.actorId,
+      chatId: input.chatId,
+      routeId,
+      rideName,
+    });
+
+    await respond(
+      input,
+      `Failed to prepare route ${routeId}. Confirm route access and retry. If needed, run /link again.`,
+    );
+    return true;
+  }
+}
+
+async function respond(
+  input: PrepareCommandInput,
+  text: string,
+  rideName?: string,
+): Promise<void> {
+  await input.appStateStore.recordUtterance({
+    actorId: input.actorId,
+    channel: 'telegram',
+    chatId: input.chatId,
+    direction: 'outbound',
+    text,
+    rideName,
+    timestampIso: input.timestampIso,
+  });
+
+  await input.sendMessage(input.botToken, {
+    chatId: input.chatId,
+    text,
+  });
+}
+
+function isPrepareCommand(text: string): boolean {
+  return /^\/prepare(?:@\w+)?\b/i.test(text.trim());
+}
+
+function parsePrepareArgs(text: string): PrepareArgs {
+  const body = text.replace(/^\/prepare(?:@\w+)?\s*/i, '').trim();
+  if (!body) {
+    return {};
+  }
+
+  const sourceMatch = /^(\S+)/.exec(body);
+  const sourceToken = sourceMatch?.[1];
+  const optionsText = sourceToken ? body.slice(sourceToken.length) : body;
+  const startIso = /--start\s+(\S+)/i.exec(optionsText)?.[1];
+  const paceRaw = /--pace\s+(\d+(?:\.\d+)?)/i.exec(optionsText)?.[1];
+  const nameRaw = /--name\s+([^\n]+?)(?:\s+--\w+|$)/i.exec(optionsText)?.[1];
+
+  return {
+    sourceToken,
+    startIso,
+    paceKmh: paceRaw ? Number(paceRaw) : undefined,
+    rideName: nameRaw?.trim(),
+  };
+}
+
+function resolveRouteId(sourceToken: string): number | undefined {
+  if (/^\d+$/.test(sourceToken)) {
+    return Number(sourceToken);
+  }
+
+  try {
+    return parseRwgpsUrl(sourceToken);
+  } catch {
+    return undefined;
+  }
+}
+
+function normalizeRideName(value: string): string {
+  const trimmed = value.trim().toLowerCase();
+  const normalized = trimmed.replace(/[^a-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '');
+  return normalized || 'ride';
+}
+
+async function defaultPrepareFromRwgps(input: PrepareRwgpsInput): Promise<PrepareRwgpsResult> {
+  const rawPoints = await ingestRwgps(input.routeId, input.authToken);
+  const route = simplifyRoute(rawPoints, 0.02);
+  const schedule = calcSchedule(route, input.paceKmh, input.startIso);
+
+  const rwgpsUrl = `https://ridewithgps.com/routes/${input.routeId}`;
+  const context = buildContext({
+    name: input.rideName,
+    rwgpsUrl,
+    route,
+    schedule,
+  });
+
+  const ridesRoot = resolve(getRidesRootDir());
+  const outputDir = resolve(ridesRoot, input.rideName);
+  const outputFile = resolve(outputDir, 'context.json');
+
+  await mkdir(outputDir, { recursive: true });
+  await writeFile(outputFile, JSON.stringify(context, null, 2));
+
+  return {
+    rideName: input.rideName,
+    filePath: outputFile,
+    totalDistanceKm: schedule.total_distance_km,
+    finishIso: schedule.finish_time,
+  };
+}
+
+function getRidesRootDir(): string {
+  if (process.env.DOMESTIQUE_RIDES_DIR) {
+    return process.env.DOMESTIQUE_RIDES_DIR;
+  }
+
+  return 'rides';
+}
