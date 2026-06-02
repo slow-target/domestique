@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createLambdaHttpHandler } from '../lambda-http.js';
+import { createLambdaHttpHandler, createLambdaHttpHandlerFromEnv } from '../lambda-http.js';
 
 describe('lambda-http', () => {
   it('routes ask requests from API Gateway events', async () => {
@@ -80,5 +80,57 @@ describe('lambda-http', () => {
 
     expect(response.statusCode).toBe(200);
     expect(response.body).toContain('decoded');
+  });
+
+  it('throws when creating from env without TELEGRAM_BOT_TOKEN', () => {
+    const previous = process.env.TELEGRAM_BOT_TOKEN;
+    delete process.env.TELEGRAM_BOT_TOKEN;
+
+    try {
+      expect(() => createLambdaHttpHandlerFromEnv()).toThrow(
+        'TELEGRAM_BOT_TOKEN is required',
+      );
+    } finally {
+      if (previous === undefined) {
+        delete process.env.TELEGRAM_BOT_TOKEN;
+      } else {
+        process.env.TELEGRAM_BOT_TOKEN = previous;
+      }
+    }
+  });
+
+  it('creates from env and routes requests', async () => {
+    const previous = process.env.TELEGRAM_BOT_TOKEN;
+    process.env.TELEGRAM_BOT_TOKEN = 'env-token';
+
+    try {
+      const handler = createLambdaHttpHandlerFromEnv({
+        askRideQuestion: async () => 'env-ok',
+      });
+
+      const response = await handler({
+        rawPath: '/ask',
+        body: JSON.stringify({
+          ride: 'club-100k',
+          text: 'env test',
+          lat: 51.3,
+          lon: -2.7,
+        }),
+        requestContext: {
+          http: {
+            method: 'POST',
+          },
+        },
+      });
+
+      expect(response.statusCode).toBe(200);
+      expect(response.body).toContain('env-ok');
+    } finally {
+      if (previous === undefined) {
+        delete process.env.TELEGRAM_BOT_TOKEN;
+      } else {
+        process.env.TELEGRAM_BOT_TOKEN = previous;
+      }
+    }
   });
 });

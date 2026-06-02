@@ -47,6 +47,20 @@ export function createLambdaHttpHandler(deps: HttpRouterDependencies) {
   };
 }
 
+export function createLambdaHttpHandlerFromEnv(
+  overrides: Omit<HttpRouterDependencies, 'botToken'> = {},
+) {
+  const botToken = process.env.TELEGRAM_BOT_TOKEN;
+  if (!botToken) {
+    throw new Error('TELEGRAM_BOT_TOKEN is required to create lambda HTTP handler');
+  }
+
+  return createLambdaHttpHandler({
+    botToken,
+    ...overrides,
+  });
+}
+
 function parseBody(event: ApiGatewayHttpEvent): unknown {
   if (!event.body) {
     return undefined;
