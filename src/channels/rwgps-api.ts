@@ -26,7 +26,8 @@ interface RwgpsRoute {
 }
 
 interface RwgpsUserRoutesResponse {
-  routes: RwgpsRoute[];
+  results: Array<{ id: number; name?: string }>;
+  results_count: number;
 }
 
 export interface RwgpsCallbackApiRequest {
@@ -225,15 +226,29 @@ async function notifyTelegramLinkSuccess(
 }
 
 async function fetchRwgpsUserRoutes(accessToken: string): Promise<RwgpsRoute[]> {
-  const url = `https://ridewithgps.com/users/current/routes.json?auth_token=${encodeURIComponent(accessToken)}&limit=100`;
-  const res = await fetch(url);
-
-  if (!res.ok) {
-    throw new Error(`RWGPS routes API error: ${res.status} ${res.statusText}`);
+  // First get total count, then fetch latest 5
+  const countRes = await fetch('https://ridewithgps.com/users/current.json', {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  });
+  if (!countRes.ok) {
+    throw new Error(`RWGPS user API error: ${countRes.status} ${countRes.statusText}`);
+  }
+  const userData = (await countRes.json()) as { user?: { id?: number } };
+  const userId = userData.user?.id;
+  if (!userId) {
+    throw new Error('RWGPS user API did not return user ID');
   }
 
-  const data = (await res.json()) as Partial<RwgpsUserRoutesResponse>;
-  return (data.routes ?? []).map((r) => ({
+  const listRes = await fetch(
+    `https://ridewithgps.com/users/${userId}/routes.json?offset=0&limit=5`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  if (!listRes.ok) {
+    throw new Error(`RWGPS routes API error: ${listRes.status} ${listRes.statusText}`);
+  }
+
+  const data = (await listRes.json()) as Partial<RwgpsUserRoutesResponse>;
+  return (data.results ?? []).map((r) => ({
     id: r.id,
     name: r.name || `Route ${r.id}`,
   }));

@@ -26,9 +26,11 @@ export async function ingestRwgps(
   routeId: number,
   authToken: string,
 ): Promise<Trackpoint[]> {
-  const url = `https://ridewithgps.com/routes/${routeId}.json?auth_token=${encodeURIComponent(authToken)}`;
+  const url = `https://ridewithgps.com/routes/${routeId}.json`;
 
-  const res = await fetch(url);
+  const res = await fetch(url, {
+    headers: { Authorization: `Bearer ${authToken}` },
+  });
 
   if (!res.ok) {
     throw new Error(

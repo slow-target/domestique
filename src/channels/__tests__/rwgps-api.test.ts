@@ -131,12 +131,18 @@ describe('rwgps-api handlers', () => {
 
     // Mock fetch for route listing
       vi.stubGlobal('fetch', async (url: string | Request) => {
-      if (typeof url === 'string' && url.includes('users/current/routes.json')) {
+      if (typeof url === 'string' && url.includes('users/current.json')) {
         return Response.json({
-          routes: [
+          user: { id: 1722791 },
+        });
+      }
+      if (typeof url === 'string' && url.includes('/routes.json')) {
+        return Response.json({
+          results: [
             { id: 1001, name: 'Morning Commute' },
             { id: 1002, name: 'Saturday Long Ride' },
           ],
+          results_count: 2,
         });
       }
         const urlStr = typeof url === 'string' ? url : url.url;

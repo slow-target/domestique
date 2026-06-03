@@ -82,6 +82,10 @@ export class FileAppStateStore implements AppStateStore {
       accessToken?: string;
       refreshToken?: string;
       accountId?: string;
+      displayName?: string;
+      metricUnits?: boolean;
+      timeZone?: string;
+      favouriteRouteIds?: number[];
     },
     nowIso = new Date().toISOString(),
   ): Promise<void> {

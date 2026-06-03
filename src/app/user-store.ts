@@ -40,6 +40,10 @@ export interface UserDocument {
     accessToken?: string;
     refreshToken?: string;
     accountId?: string;
+    displayName?: string;
+    metricUnits?: boolean;
+    timeZone?: string;
+    favouriteRouteIds?: number[];
   };
   preferences: UserPreferenceDocument;
   favoriteLocations: FavoriteLocationDocument[];
@@ -59,6 +63,10 @@ export interface AppStateStore {
       accessToken?: string;
       refreshToken?: string;
       accountId?: string;
+      displayName?: string;
+      metricUnits?: boolean;
+      timeZone?: string;
+      favouriteRouteIds?: number[];
     },
     nowIso?: string,
   ): MaybePromise<void>;
@@ -108,6 +116,10 @@ export class InMemoryAppStateStore implements AppStateStore {
       accessToken?: string;
       refreshToken?: string;
       accountId?: string;
+      displayName?: string;
+      metricUnits?: boolean;
+      timeZone?: string;
+      favouriteRouteIds?: number[];
     },
     nowIso = new Date().toISOString(),
   ): void {
