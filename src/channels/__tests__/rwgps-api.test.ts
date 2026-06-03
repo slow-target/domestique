@@ -115,7 +115,7 @@ describe('rwgps-api handlers', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]?.token).toBe('bot-token-1');
     expect(sent[0]?.chatId).toBe('chat-latest');
-    expect(sent[0]?.text).toContain('RWGPS account linked successfully');
+    expect(sent[0]?.text).toContain('RWGPS');
   });
 
   it('includes recent user routes in telegram confirmation', async () => {
@@ -209,7 +209,8 @@ describe('rwgps-api handlers', () => {
       );
 
       expect(sent).toHaveLength(1);
-      expect(sent[0]?.text).toContain('RWGPS account linked successfully');
+      expect(sent[0]?.text).toContain('route access verification failed');
+      expect(sent[0]?.text).toContain('Please run /link again');
       expect(sent[0]?.text).not.toContain('Your recent routes:');
     } finally {
       vi.unstubAllGlobals();

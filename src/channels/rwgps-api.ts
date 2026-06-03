@@ -173,11 +173,14 @@ async function notifyTelegramLinkSuccess(
   try {
     const accessToken = user?.rwgps.accessToken;
     let routesList = '';
+    let recentRoutesCount = 0;
+    let routeVerificationFailed = false;
 
     if (accessToken) {
       try {
         const routes = await fetchRwgpsUserRoutes(accessToken);
         const recentRoutes = routes.slice(0, 5);
+        recentRoutesCount = recentRoutes.length;
         if (recentRoutes.length > 0) {
           routesList =
             '\n\nYour recent routes:\n' +
@@ -190,12 +193,16 @@ async function notifyTelegramLinkSuccess(
           requestId: options.requestId,
           userId,
         });
+        routeVerificationFailed = true;
       }
+    } else {
+      routeVerificationFailed = true;
     }
 
-    const text =
-      'RWGPS account linked successfully. You can now run /prepare <route-id-or-url> --start <ISO> --pace <kmh>.' +
-      routesList;
+    const text = routeVerificationFailed
+      ? 'RWGPS callback completed, but route access verification failed. Please run /link again and complete authorization right away, then retry /prepare.'
+      : 'RWGPS account linked successfully. You can now run /prepare <route-id-or-url> --start <ISO> --pace <kmh>.' +
+        routesList;
 
     await sendMessage(botToken, {
       chatId,
@@ -205,7 +212,8 @@ async function notifyTelegramLinkSuccess(
       requestId: options.requestId,
       userId,
       chatId,
-      routesCount: routesList ? Math.min(5, routesList.split('\n').length - 2) : 0,
+      routesCount: recentRoutesCount,
+      routeVerificationFailed,
     });
   } catch (error) {
     options.logger.error('rwgps.oauth.telegram_notify_failed', error, {
