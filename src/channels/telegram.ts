@@ -94,15 +94,20 @@ export async function sendTelegramMessage(
   request: TelegramSendMessageRequest,
   fetchImpl: typeof fetch = fetch,
 ): Promise<void> {
+  const body: Record<string, unknown> = {
+    chat_id: request.chatId,
+    text: request.text,
+  };
+  if (request.replyMarkup) {
+    body.reply_markup = request.replyMarkup;
+  }
+
   const response = await fetchImpl(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',
     headers: {
       'content-type': 'application/json',
     },
-    body: JSON.stringify({
-      chat_id: request.chatId,
-      text: request.text,
-    }),
+    body: JSON.stringify(body),
   });
 
   if (!response.ok) {

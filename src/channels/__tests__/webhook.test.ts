@@ -179,7 +179,7 @@ describe('handleTelegramWebhook', () => {
   });
 
   it('returns RWGPS authorize URL for /link', async () => {
-    const sent: Array<{ chatId: string; text: string }> = [];
+    const sent: Array<{ chatId: string; text: string; replyMarkup?: Record<string, unknown> }> = [];
 
     await handleTelegramWebhook(
       {
@@ -202,13 +202,12 @@ describe('handleTelegramWebhook', () => {
       },
     );
 
-    expect(sent[0]?.text).toContain('Link your RWGPS account:');
-    expect(sent[0]?.text).toContain('https://ridewithgps.com/oauth/authorize?state=123');
-    expect(sent[0]?.text).toContain('/prepare latest --start <ISO> --pace <kmh>');
+    expect(sent[0]?.text).toContain('Tap below to connect your Ride With GPS account');
+    expect(sent[0]?.replyMarkup?.inline_keyboard[0][0].url).toContain('https://ridewithgps.com/oauth/authorize?state=123');
   });
 
   it('handles /link when message starts with a hidden unicode prefix', async () => {
-    const sent: Array<{ chatId: string; text: string }> = [];
+    const sent: Array<{ chatId: string; text: string; replyMarkup?: unknown }> = [];
 
     await handleTelegramWebhook(
       {
@@ -231,8 +230,8 @@ describe('handleTelegramWebhook', () => {
       },
     );
 
-    expect(sent[0]?.text).toContain('Link your RWGPS account:');
-    expect(sent[0]?.text).toContain('https://ridewithgps.com/oauth/authorize?state=123');
+    expect(sent[0]?.text).toContain('Tap below to connect your Ride With GPS account');
+    expect(sent[0]?.replyMarkup?.inline_keyboard[0][0].url).toContain('https://ridewithgps.com/oauth/authorize?state=123');
   });
 
   it('returns service-unavailable guidance when /link startup fails', async () => {

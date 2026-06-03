@@ -4,6 +4,7 @@ import type { ActiveRideSession } from '../ride-session.js';
 import type { StartRwgpsLinkInput } from '../rwgps-auth.js';
 import type { TelegramBotIdentity, sendTelegramMessage } from '../telegram.js';
 import { handleAboutCommand } from './about-command.js';
+import { handleInteractivePrepare } from './interactive-prepare.js';
 import { handleLinkCommand } from './link-command.js';
 import { handlePrepareCommand, type PrepareRwgpsInput, type PrepareRwgpsResult } from './prepare-command.js';
 
@@ -24,6 +25,23 @@ export interface HandleTelegramCommandInput {
 }
 
 export async function handleTelegramCommand(input: HandleTelegramCommandInput): Promise<boolean> {
+  // Handle interactive inline keyboard callbacks (route:, pace:, date:, time:)
+  if (
+    await handleInteractivePrepare({
+      text: input.text,
+      actorId: input.actorId,
+      chatId: input.chatId,
+      timestampIso: input.timestampIso,
+      botToken: input.botToken,
+      appStateStore: input.appStateStore,
+      sendMessage: input.sendMessage,
+      prepareFromRwgps: input.prepareFromRwgps,
+      logger: input.logger,
+    })
+  ) {
+    return true;
+  }
+
   if (
     await handlePrepareCommand({
       text: input.text,

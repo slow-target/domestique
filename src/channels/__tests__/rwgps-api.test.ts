@@ -127,9 +127,9 @@ describe('rwgps-api handlers', () => {
       '2026-07-01T07:55:00Z',
     );
 
-    const sent: Array<{ token: string; chatId: string; text: string }> = [];
+    const sent: Array<{ token: string; chatId: string; text: string; replyMarkup?: Record<string, unknown> }> = [];
 
-    // Mock fetch for route listing
+    // Mock fetch for route listing (count call + data call)
       vi.stubGlobal('fetch', async (url: string | Request) => {
       if (typeof url === 'string' && url.includes('users/current.json')) {
         return Response.json({
@@ -137,6 +137,7 @@ describe('rwgps-api handlers', () => {
         });
       }
       if (typeof url === 'string' && url.includes('/routes.json')) {
+        // Both the count call (limit=1) and data call return results_count
         return Response.json({
           results: [
             { id: 1001, name: 'Morning Commute' },
@@ -163,18 +164,20 @@ describe('rwgps-api handlers', () => {
             TELEGRAM_BOT_TOKEN: 'bot-token-1',
           },
           sendMessage: async (token, request) => {
-            sent.push({ token, chatId: request.chatId, text: request.text });
+            sent.push({ token, chatId: request.chatId, text: request.text, replyMarkup: request.replyMarkup });
           },
         },
       );
 
       expect(sent).toHaveLength(1);
       const message = sent[0]?.text ?? '';
-      expect(message).toContain('Your recent routes:');
-      expect(message).toContain('Morning Commute');
-      expect(message).toContain('ID: 1001');
-      expect(message).toContain('Saturday Long Ride');
-      expect(message).toContain('ID: 1002');
+      expect(message).toContain('RWGPS account linked');
+      expect(message).toContain('Pick a route');
+      expect(sent[0]?.replyMarkup?.inline_keyboard).toHaveLength(2);
+      expect(sent[0]?.replyMarkup?.inline_keyboard[0][0].text).toContain('Saturday Long Ride');
+      expect(sent[0]?.replyMarkup?.inline_keyboard[0][0].callback_data).toBe('route:1002');
+      expect(sent[0]?.replyMarkup?.inline_keyboard[1][0].text).toContain('Morning Commute');
+      expect(sent[0]?.replyMarkup?.inline_keyboard[1][0].callback_data).toBe('route:1001');
     } finally {
         vi.unstubAllGlobals();
     }

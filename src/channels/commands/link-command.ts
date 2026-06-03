@@ -1,6 +1,7 @@
 import type { AppStateStore } from '../../app/user-store.js';
 import { type StartRwgpsLinkInput, startRwgpsLink } from '../rwgps-auth.js';
 import { type sendTelegramMessage } from '../telegram.js';
+import type { TelegramInlineKeyboardMarkup } from '../types.js';
 import type { AppLogger } from '../../observability/logger.js';
 
 export interface LinkCommandInput {
@@ -28,17 +29,18 @@ export async function handleLinkCommand(input: LinkCommandInput): Promise<boolea
   const startLink = input.startLink ?? startRwgpsLink;
 
   let replyText: string;
+  let replyMarkup: TelegramInlineKeyboardMarkup | undefined;
   try {
     const link = await startLink({
       userId: input.actorId,
     });
 
-    replyText = [
-      'Link your RWGPS account:',
-      link.authorizeUrl,
-      '',
-      'After linking, come back and run /prepare latest --start <ISO> --pace <kmh>.',
-    ].join('\n');
+    replyText = 'Tap below to connect your Ride With GPS account:';
+    replyMarkup = {
+      inline_keyboard: [
+        [{ text: '🔗 Connect RWGPS', url: link.authorizeUrl }],
+      ],
+    };
 
     input.logger?.info('rwgps.link.generated', {
       actorId: input.actorId,
@@ -65,6 +67,7 @@ export async function handleLinkCommand(input: LinkCommandInput): Promise<boolea
   await input.sendMessage(input.botToken, {
     chatId: input.chatId,
     text: replyText,
+    replyMarkup,
   });
 
   input.logger?.info('rwgps.link.sent', {

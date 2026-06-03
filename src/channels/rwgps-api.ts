@@ -13,6 +13,7 @@ import type {
   RwgpsLinkStartApiResponse,
 } from '../generated/domestique-types.js';
 import { sendTelegramMessage } from './telegram.js';
+import type { TelegramInlineKeyboardMarkup } from './types.js';
 
 export type {
   RwgpsCallbackApiResponse,
@@ -173,7 +174,7 @@ async function notifyTelegramLinkSuccess(
   const sendMessage = options.sendMessage ?? sendTelegramMessage;
   try {
     const accessToken = user?.rwgps.accessToken;
-    let routesList = '';
+    let replyMarkup: TelegramInlineKeyboardMarkup | undefined;
     let recentRoutesCount = 0;
     let routeVerificationFailed = false;
 
@@ -183,11 +184,11 @@ async function notifyTelegramLinkSuccess(
         const recentRoutes = routes.slice(0, 5);
         recentRoutesCount = recentRoutes.length;
         if (recentRoutes.length > 0) {
-          routesList =
-            '\n\nYour recent routes:\n' +
-            recentRoutes
-              .map((r) => `  • ${r.name} (ID: ${r.id})`)
-              .join('\n');
+          replyMarkup = {
+            inline_keyboard: recentRoutes.map((r) => [
+              { text: `🚴 ${r.name}`, callback_data: `route:${r.id}` },
+            ]),
+          };
         }
       } catch (routeError) {
         options.logger.error('rwgps.oauth.fetch_routes_failed', routeError, {
@@ -200,14 +201,19 @@ async function notifyTelegramLinkSuccess(
       routeVerificationFailed = true;
     }
 
-    const text = routeVerificationFailed
-      ? 'RWGPS callback completed, but route access verification failed. Please run /link again and complete authorization right away, then retry /prepare.'
-      : 'RWGPS account linked successfully. You can now run /prepare <route-id-or-url> --start <ISO> --pace <kmh>.' +
-        routesList;
+    let text: string;
+    if (routeVerificationFailed) {
+      text = 'RWGPS callback completed, but route access verification failed. Please run /link again and complete authorization right away, then retry /prepare.';
+    } else if (replyMarkup) {
+      text = '✅ RWGPS account linked! Pick a route to prepare:';
+    } else {
+      text = '✅ RWGPS account linked. Use /prepare <route-id> --start <ISO> --pace <kmh> to get started.';
+    }
 
     await sendMessage(botToken, {
       chatId,
       text,
+      replyMarkup,
     });
     options.logger.info('rwgps.oauth.telegram_notified', {
       requestId: options.requestId,
@@ -226,7 +232,7 @@ async function notifyTelegramLinkSuccess(
 }
 
 async function fetchRwgpsUserRoutes(accessToken: string): Promise<RwgpsRoute[]> {
-  // First get total count, then fetch latest 5
+  // First get user ID
   const countRes = await fetch('https://ridewithgps.com/users/current.json', {
     headers: { Authorization: `Bearer ${accessToken}` },
   });
@@ -239,8 +245,25 @@ async function fetchRwgpsUserRoutes(accessToken: string): Promise<RwgpsRoute[]> 
     throw new Error('RWGPS user API did not return user ID');
   }
 
+  // Get total count first to compute offset for latest routes
+  const countListRes = await fetch(
+    `https://ridewithgps.com/users/${userId}/routes.json?offset=0&limit=1`,
+    { headers: { Authorization: `Bearer ${accessToken}` } },
+  );
+  if (!countListRes.ok) {
+    throw new Error(`RWGPS routes API error: ${countListRes.status} ${countListRes.statusText}`);
+  }
+  const countData = (await countListRes.json()) as Partial<RwgpsUserRoutesResponse>;
+  const totalCount = countData.results_count ?? 0;
+  if (totalCount === 0) {
+    return [];
+  }
+
+  // Fetch the latest 5 using offset from the end
+  const limit = 5;
+  const offset = Math.max(0, totalCount - limit);
   const listRes = await fetch(
-    `https://ridewithgps.com/users/${userId}/routes.json?offset=0&limit=5`,
+    `https://ridewithgps.com/users/${userId}/routes.json?offset=${offset}&limit=${limit}`,
     { headers: { Authorization: `Bearer ${accessToken}` } },
   );
   if (!listRes.ok) {
@@ -248,8 +271,11 @@ async function fetchRwgpsUserRoutes(accessToken: string): Promise<RwgpsRoute[]> 
   }
 
   const data = (await listRes.json()) as Partial<RwgpsUserRoutesResponse>;
-  return (data.results ?? []).map((r) => ({
-    id: r.id,
-    name: r.name || `Route ${r.id}`,
-  }));
+  // Results come back oldest-first, reverse so newest is first
+  return (data.results ?? [])
+    .map((r) => ({
+      id: r.id,
+      name: r.name || `Route ${r.id}`,
+    }))
+    .reverse();
 }
