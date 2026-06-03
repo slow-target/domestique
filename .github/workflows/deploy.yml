@@ -69,6 +69,20 @@ jobs:
             --region "${DOMESTIQUE_AWS_REGION:-eu-west-2}" \
             --execution-role "${EXEC_ROLE}"
 
+      - name: Ensure WAF protection
+        if: vars.API_GATEWAY_ID != ''
+        env:
+          API_GATEWAY_ID: ${{ vars.API_GATEWAY_ID }}
+          API_GATEWAY_STAGE: ${{ vars.API_GATEWAY_STAGE || '$default' }}
+          DOMESTIQUE_AWS_REGION: ${{ vars.DOMESTIQUE_AWS_REGION }}
+          WAF_RATE_LIMIT: ${{ vars.WAF_RATE_LIMIT || '300' }}
+        run: |
+          scripts/ensure-waf.sh \
+            --api-id "${API_GATEWAY_ID}" \
+            --stage "${API_GATEWAY_STAGE}" \
+            --region "${DOMESTIQUE_AWS_REGION:-eu-west-2}" \
+            --rate-limit "${WAF_RATE_LIMIT}"
+
       - name: Package Lambda artifact
         run: |
           rm -rf deploy
