@@ -592,8 +592,34 @@ services: { food, bike_shops, stations, water, toilets }</pre>
           <ul>
             <li>Lambda plus API Gateway forms the single ingress layer today.</li>
             <li>Bedrock is the only LLM dependency and remains behind the shared runtime.</li>
-            <li>Cognito is still a future deployment concern for public endpoint protection and token exchange.</li>
             <li>For a single active ride, context can be loaded on cold start from the deployment package or S3.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section two-up">
+        <article class="panel">
+          <h2>Endpoint protection</h2>
+          <p class="lede">Public endpoints are protected at two layers: API Gateway and application code (defense in depth).</p>
+          <ul>
+            <li><strong>Telegram webhook secret</strong>: A shared <code>secret_token</code> is registered with Telegram's <code>setWebhook</code> API. Telegram sends it as <code>X-Telegram-Bot-Api-Secret-Token</code> on every update. Requests without the correct header are rejected with 401.</li>
+            <li><strong>Lambda authorizer</strong>: A lightweight request-type authorizer on API Gateway validates the webhook secret header before the main Lambda is invoked — invalid requests never reach application code.</li>
+            <li><strong>Application-level check</strong>: The HTTP router also verifies the header as defense-in-depth, protecting against authorizer misconfiguration.</li>
+            <li><strong>Rate limiting</strong>: API Gateway route-level throttling limits burst and sustained request rates per endpoint. <code>/ask</code> is tightly throttled (2 req/s) to bound LLM costs; webhook paths allow 5 req/s sustained.</li>
+            <li><strong>Secrets management</strong>: Webhook secrets are stored in SSM Parameter Store (SecureString). The Lambda reads the value from its environment at cold start.</li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <h2>Security boundaries</h2>
+          <p class="lede">Authentication and identity flow through multiple trust boundaries.</p>
+          <ul>
+            <li><code>/health</code>, <code>/about</code>: intentionally public, no auth required.</li>
+            <li><code>/telegram/*</code>: webhook secret verification (authorizer + app-level).</li>
+            <li><code>/ask</code>: rate-limited; future Cognito JWT validation planned.</li>
+            <li><code>/rwgps/link/start</code>: requires authorizer-injected <code>userId</code>.</li>
+            <li><code>/rwgps/callback</code>: CSRF-protected via HMAC-signed state token.</li>
+            <li>RWGPS tokens are encrypted at rest with AES-256-GCM when <code>APP_DATA_ENCRYPTION_KEY</code> is set.</li>
           </ul>
         </article>
       </section>

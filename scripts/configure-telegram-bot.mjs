@@ -6,6 +6,7 @@ function parseArgs(argv) {
     token: '',
     healthcheckUrl: '',
     commandsFile: '',
+    webhookSecret: '',
     clearScopedFirst: false,
   };
 
@@ -33,6 +34,9 @@ function parseArgs(argv) {
       i += 1;
     } else if (key === '--commands-file') {
       args.commandsFile = value;
+      i += 1;
+    } else if (key === '--webhook-secret') {
+      args.webhookSecret = value;
       i += 1;
     }
   }
@@ -99,6 +103,7 @@ async function main() {
   await telegramApi(args.token, 'setWebhook', {
     url: webhookUrl,
     allowed_updates: ['message', 'edited_message', 'callback_query'],
+    ...(args.webhookSecret ? { secret_token: args.webhookSecret } : {}),
   });
 
   if (args.clearScopedFirst) {

@@ -71,8 +71,11 @@ export function createLambdaHttpHandlerFromEnv(
     throw new Error('TELEGRAM_BOT_TOKEN is required to create lambda HTTP handler');
   }
 
+  const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+
   return createLambdaHttpHandler({
     botToken,
+    webhookSecret,
     ...overrides,
   });
 }
