@@ -185,7 +185,7 @@ describe('rwgps-api handlers', () => {
 
     const sent: Array<{ token: string; chatId: string; text: string }> = [];
 
-    vi.stubGlobal('fetch', async (_url: string | Request) => {
+    vi.stubGlobal('fetch', async () => {
       return new Response('unauthorized', { status: 401, statusText: 'Unauthorized' });
     });
 
