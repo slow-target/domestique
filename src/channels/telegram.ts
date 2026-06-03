@@ -115,6 +115,26 @@ export async function sendTelegramMessage(
   }
 }
 
+export async function sendTelegramVoice(
+  token: string,
+  chatId: string,
+  audio: Uint8Array,
+  fetchImpl: typeof fetch = fetch,
+): Promise<void> {
+  const formData = new FormData();
+  formData.append('chat_id', chatId);
+  formData.append('voice', new Blob([audio as unknown as Uint8Array<ArrayBuffer>], { type: 'audio/ogg' }), 'voice.ogg');
+
+  const response = await fetchImpl(`https://api.telegram.org/bot${token}/sendVoice`, {
+    method: 'POST',
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw new Error(`Telegram sendVoice failed with status ${response.status}`);
+  }
+}
+
 export async function getTelegramBotIdentity(
   token: string,
   fetchImpl: typeof fetch = fetch,

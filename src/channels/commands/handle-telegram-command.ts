@@ -8,6 +8,7 @@ import { handleInteractiveCommands } from './interactive-commands.js';
 import { handleInteractivePrepare } from './interactive-prepare.js';
 import type { PrepareRwgpsInput, PrepareRwgpsResult } from './prepare-command.js';
 import { handleRideCommand, handleActivateCallback, handleRideSearchCallback } from './ride-command.js';
+import { handleVoiceCommand } from './voice-command.js';
 
 export interface HandleTelegramCommandInput {
   text: string;
@@ -59,6 +60,11 @@ export async function handleTelegramCommand(input: HandleTelegramCommandInput): 
 
   // Handle /ride command (unified: link, prepare, activate)
   if (await handleRideCommand(commandInput)) {
+    return true;
+  }
+
+  // Handle /voice command
+  if (await handleVoiceCommand(commandInput)) {
     return true;
   }
 

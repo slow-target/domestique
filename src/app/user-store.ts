@@ -2,6 +2,7 @@ export type MaybePromise<T> = T | Promise<T>;
 
 export interface UserPreferenceDocument {
   responseStyle?: string;
+  voiceMode?: 'on' | 'off' | 'both';
   instructionNotes: string[];
 }
 

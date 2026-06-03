@@ -7,6 +7,7 @@ import {
   normalizeTelegramUpdate,
   parseRideName,
   sendTelegramMessage,
+  sendTelegramVoice,
   type TelegramBotIdentity,
   type TelegramUpdate,
 } from './telegram.js';
@@ -14,6 +15,7 @@ import { handleTelegramCommand } from './commands/handle-telegram-command.js';
 import { type StartRwgpsLinkInput } from './rwgps-auth.js';
 import { type PrepareRwgpsInput, type PrepareRwgpsResult, defaultPrepareFromRwgps } from './commands/prepare-command.js';
 import type { AskRideQuestionInput } from './types.js';
+import { type TtsFunction, createOpenAiTts } from './tts.js';
 
 export interface TelegramWebhookDependencies {
   botToken: string;
@@ -27,6 +29,8 @@ export interface TelegramWebhookDependencies {
     nowIso?: string;
   }) => Promise<string>;
   sendMessage?: typeof sendTelegramMessage;
+  sendVoice?: typeof sendTelegramVoice;
+  tts?: TtsFunction;
   getBotIdentity?: (token: string) => Promise<TelegramBotIdentity | undefined>;
   startRwgpsLink?: (input: StartRwgpsLinkInput) => Promise<{ authorizeUrl: string; stateToken: string }>;
   prepareFromRwgps?: (input: PrepareRwgpsInput) => Promise<PrepareRwgpsResult>;
@@ -107,6 +111,12 @@ export async function handleTelegramWebhook(
 
     const rideName = parseRideName(text) ?? deps.defaultRideName;
 
+    const user = await appStateStore.getOrCreateUser(actorId, normalized.timestampIso);
+    const hasActiveRide = user.rides.some((r) => r.status === 'active');
+    const voiceMode = resolveVoiceMode(user.preferences.voiceMode, hasActiveRide);
+    const tts = deps.tts ?? getDefaultTts();
+    const sendVoice = deps.sendVoice ?? sendTelegramVoice;
+
     if (!rideName && isRideUpdateIntent(text)) {
       logger.info('telegram.update.rejected_no_ride', { actorId, chatId: normalized.chatId });
       await sendMessage(deps.botToken, {
@@ -135,9 +145,15 @@ export async function handleTelegramWebhook(
           rideName: normalized.rideName,
           timestampIso: normalized.timestampIso,
         });
-        await sendMessage(deps.botToken, {
+        await sendReplyWithVoice({
+          botToken: deps.botToken,
           chatId: normalized.chatId,
           text: answer,
+          voiceMode,
+          tts,
+          sendMessage,
+          sendVoice,
+          logger,
         });
         return;
       }
@@ -188,9 +204,15 @@ export async function handleTelegramWebhook(
       timestampIso: normalized.timestampIso,
     });
 
-    await sendMessage(deps.botToken, {
+    await sendReplyWithVoice({
+      botToken: deps.botToken,
       chatId: normalized.chatId,
       text: answer,
+      voiceMode,
+      tts,
+      sendMessage,
+      sendVoice,
+      logger,
     });
   } catch (error) {
     logger.error('telegram.update.failed', error, {
@@ -203,6 +225,52 @@ export async function handleTelegramWebhook(
       chatId: normalized.chatId,
       text: 'Something went wrong handling that message. Please try again shortly.',
     });
+  }
+}
+
+type VoiceMode = 'on' | 'off' | 'both';
+
+function resolveVoiceMode(preference: VoiceMode | undefined, hasActiveRide: boolean): VoiceMode {
+  if (preference) return preference;
+  return hasActiveRide ? 'both' : 'off';
+}
+
+let defaultTts: TtsFunction | undefined;
+
+function getDefaultTts(): TtsFunction | undefined {
+  if (!process.env.OPENAI_API_KEY) return undefined;
+  defaultTts ??= createOpenAiTts();
+  return defaultTts;
+}
+
+async function sendReplyWithVoice(opts: {
+  botToken: string;
+  chatId: string;
+  text: string;
+  voiceMode: VoiceMode;
+  tts: TtsFunction | undefined;
+  sendMessage: typeof sendTelegramMessage;
+  sendVoice: typeof sendTelegramVoice;
+  logger: AppLogger;
+}): Promise<void> {
+  const { botToken, chatId, text, voiceMode, tts, sendMessage: send, sendVoice: voice, logger } = opts;
+
+  if (voiceMode === 'off' || voiceMode === 'both') {
+    await send(botToken, { chatId, text });
+  }
+
+  if ((voiceMode === 'on' || voiceMode === 'both') && tts) {
+    try {
+      const audio = await tts(text);
+      await voice(botToken, chatId, audio);
+    } catch (error) {
+      logger.error('voice.tts_failed', error, { chatId });
+      if (voiceMode === 'on') {
+        await send(botToken, { chatId, text });
+      }
+    }
+  } else if (voiceMode === 'on' && !tts) {
+    await send(botToken, { chatId, text });
   }
 }
 
