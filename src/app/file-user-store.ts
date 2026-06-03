@@ -142,7 +142,11 @@ export class FileAppStateStore implements AppStateStore {
     const user = state.users[userId]
       ? this.toRuntimeUser(state.users[userId])
       : createEmptyUserDocument(userId, nowIso);
+    // Deactivate any previously active ride
+    user.rides = user.rides.map((r) => (r.status === 'active' ? { ...r, status: 'archived' as const, updatedAtIso: nowIso } : r));
     user.rides = [ride, ...user.rides.filter((entry) => entry.rideName !== ride.rideName)];
+    user.activeRideName = ride.rideName;
+    user.activeRideExpiresAtIso = ride.activeUntilIso;
     user.updatedAtIso = nowIso;
     state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);
@@ -154,6 +158,10 @@ export class FileAppStateStore implements AppStateStore {
       ? this.toRuntimeUser(state.users[userId])
       : createEmptyUserDocument(userId, nowIso);
     user.rides = user.rides.map((ride) => (ride.rideName === rideName ? { ...ride, status: 'archived', updatedAtIso: nowIso } : ride));
+    if (user.activeRideName === rideName) {
+      user.activeRideName = undefined;
+      user.activeRideExpiresAtIso = undefined;
+    }
     user.updatedAtIso = nowIso;
     state.users[userId] = this.toPersistedUser(user);
     await this.writeState(state);

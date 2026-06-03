@@ -109,10 +109,18 @@ export async function handleTelegramWebhook(
       return;
     }
 
-    const rideName = parseRideName(text) ?? deps.defaultRideName;
-
     const user = await appStateStore.getOrCreateUser(actorId, normalized.timestampIso);
-    const hasActiveRide = user.rides.some((r) => r.status === 'active');
+
+    // Resolve active ride: check expiry, auto-clear if stale
+    let activeRideName = user.activeRideName;
+    if (activeRideName && user.activeRideExpiresAtIso && normalized.timestampIso > user.activeRideExpiresAtIso) {
+      await appStateStore.clearActiveRide(actorId, activeRideName, normalized.timestampIso);
+      activeRideName = undefined;
+    }
+
+    const rideName = parseRideName(text) ?? activeRideName ?? deps.defaultRideName;
+
+    const hasActiveRide = Boolean(activeRideName);
     const voiceMode = resolveVoiceMode(user.preferences.voiceMode, hasActiveRide);
     const tts = deps.tts ?? getDefaultTts();
     const sendVoice = deps.sendVoice ?? sendTelegramVoice;

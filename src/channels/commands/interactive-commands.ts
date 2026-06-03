@@ -70,11 +70,14 @@ async function handleRideSelect(input: InteractiveCommandsInput): Promise<boolea
     return true;
   }
 
+  const activeUntilIso = deriveActiveUntilFromContext(context, input.timestampIso);
+
   await input.appStateStore.setActiveRide(input.actorId, {
     rideName,
     status: 'active',
     createdAtIso: input.timestampIso,
     updatedAtIso: input.timestampIso,
+    activeUntilIso,
     context,
   });
 
@@ -372,4 +375,18 @@ function buildDateRows(now: Date, rideName: string) {
     }
   }
   return rows;
+}
+
+const CONTINGENCY_MS = 2 * 60 * 60 * 1000; // 2 hours after expected finish
+
+function deriveActiveUntilFromContext(context: Record<string, unknown>, fallbackIso: string): string {
+  const meta = context as { meta?: { finish_time?: string } };
+  const finishTime = meta.meta?.finish_time;
+  if (finishTime) {
+    const finish = new Date(finishTime);
+    if (!Number.isNaN(finish.getTime())) {
+      return new Date(finish.getTime() + CONTINGENCY_MS).toISOString();
+    }
+  }
+  return new Date(new Date(fallbackIso).getTime() + 24 * 60 * 60 * 1000).toISOString();
 }

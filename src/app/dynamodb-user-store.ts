@@ -128,7 +128,11 @@ export class DynamoDbAppStateStore implements AppStateStore {
 
   public async setActiveRide(userId: string, ride: RideDocument, nowIso = new Date().toISOString()): Promise<void> {
     const user = await this.getOrCreateUser(userId, nowIso);
+    // Deactivate any previously active ride
+    user.rides = user.rides.map((r) => (r.status === 'active' ? { ...r, status: 'archived' as const, updatedAtIso: nowIso } : r));
     user.rides = [ride, ...user.rides.filter((entry) => entry.rideName !== ride.rideName)];
+    user.activeRideName = ride.rideName;
+    user.activeRideExpiresAtIso = ride.activeUntilIso;
     user.updatedAtIso = nowIso;
     await this.saveUser(user);
   }
@@ -136,6 +140,10 @@ export class DynamoDbAppStateStore implements AppStateStore {
   public async clearActiveRide(userId: string, rideName: string, nowIso = new Date().toISOString()): Promise<void> {
     const user = await this.getOrCreateUser(userId, nowIso);
     user.rides = user.rides.map((ride) => (ride.rideName === rideName ? { ...ride, status: 'archived', updatedAtIso: nowIso } : ride));
+    if (user.activeRideName === rideName) {
+      user.activeRideName = undefined;
+      user.activeRideExpiresAtIso = undefined;
+    }
     user.updatedAtIso = nowIso;
     await this.saveUser(user);
   }
