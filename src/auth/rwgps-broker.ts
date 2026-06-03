@@ -1,5 +1,6 @@
 import { mintAppSessionToken, verifyAppSessionToken } from './session-token.js';
 import type { AppStateStore } from '../app/user-store.js';
+import { z } from 'zod';
 
 export interface RwgpsBrokerConfig {
   clientId: string;
@@ -44,6 +45,19 @@ export interface HandleRwgpsCallbackResult {
   appSessionToken: string;
   rwgpsAccountId?: string;
 }
+
+const rwgpsProfileSchema = z.object({
+  user: z.object({
+    display_name: z.string().optional(),
+    name: z.string().optional(),
+    metric_units: z.boolean().optional(),
+    time_zone: z.string().optional(),
+  }).loose().optional(),
+  slim_favorites: z.array(z.object({
+    associated_object_type: z.string().optional(),
+    accociated_object_id: z.number().optional(),
+  })).optional(),
+}).loose();
 
 export function buildRwgpsAuthorizeUrl(input: BuildRwgpsAuthorizeUrlInput): string {
   const url = new URL(input.authorizeUrl);
@@ -139,17 +153,10 @@ export async function handleRwgpsOauthCallback(
       `RWGPS profile fetch failed (${profileRes.status}) — token may be invalid. Please run /link again.`,
     );
   }
-  const profile = (await profileRes.json()) as {
-    user?: {
-      display_name?: string;
-      name?: string;
-      metric_units?: boolean;
-      time_zone?: string;
-    };
-    slim_favorites?: Array<{ associated_object_type?: string; accociated_object_id?: number }>;
-  };
+  const profileJson = await profileRes.json();
+  const profile = rwgpsProfileSchema.parse(profileJson);
   const displayName = profile.user?.display_name || profile.user?.name || undefined;
-  const metricUnits = typeof profile.user?.metric_units === 'boolean' ? profile.user.metric_units : undefined;
+  const metricUnits = profile.user?.metric_units;
   const timeZone = profile.user?.time_zone || undefined;
   const favouriteRouteIds = profile.slim_favorites
     ?.filter((f) => f.associated_object_type === 'route' && typeof f.accociated_object_id === 'number')
