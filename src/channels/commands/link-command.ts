@@ -20,6 +20,11 @@ export async function handleLinkCommand(input: LinkCommandInput): Promise<boolea
     return false;
   }
 
+  input.logger?.info('rwgps.link.command_received', {
+    actorId: input.actorId,
+    chatId: input.chatId,
+  });
+
   const startLink = input.startLink ?? startRwgpsLink;
 
   let replyText: string;
@@ -34,6 +39,12 @@ export async function handleLinkCommand(input: LinkCommandInput): Promise<boolea
       '',
       'After linking, come back and run /prepare latest --start <ISO> --pace <kmh>.',
     ].join('\n');
+
+    input.logger?.info('rwgps.link.generated', {
+      actorId: input.actorId,
+      chatId: input.chatId,
+      authorizeUrlLength: link.authorizeUrl.length,
+    });
   } catch (error) {
     input.logger?.error('rwgps.link.start_failed', error, {
       actorId: input.actorId,
@@ -56,9 +67,19 @@ export async function handleLinkCommand(input: LinkCommandInput): Promise<boolea
     text: replyText,
   });
 
+  input.logger?.info('rwgps.link.sent', {
+    actorId: input.actorId,
+    chatId: input.chatId,
+  });
+
   return true;
 }
 
 function isLinkCommand(text: string): boolean {
-  return /^\/link(?:@\w+)?\b/i.test(text.trim());
+  return /^\/link(?:@\w+)?\b/i.test(normalizeLeadingTelegramChars(text));
+}
+
+function normalizeLeadingTelegramChars(text: string): string {
+  // Telegram input can occasionally include invisible prefix chars from copy/paste.
+  return text.replace(/^(?:\s|\u200B|\u200C|\u200D|\u2060|\uFEFF)+/, '');
 }

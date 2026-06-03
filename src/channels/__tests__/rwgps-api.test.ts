@@ -173,4 +173,46 @@ describe('rwgps-api handlers', () => {
         vi.unstubAllGlobals();
     }
   });
+
+  it('still sends telegram confirmation when route listing fails', async () => {
+    const appStateStore = new InMemoryAppStateStore();
+    appStateStore.setTelegramChat('user-1', 'chat-main', '2026-07-01T08:00:00Z');
+    appStateStore.setRwgpsToken(
+      'user-1',
+      { accessToken: 'token-abc', accountId: '42' },
+      '2026-07-01T07:55:00Z',
+    );
+
+    const sent: Array<{ token: string; chatId: string; text: string }> = [];
+
+    vi.stubGlobal('fetch', async (_url: string | Request) => {
+      return new Response('unauthorized', { status: 401, statusText: 'Unauthorized' });
+    });
+
+    try {
+      await handleRwgpsCallbackApi(
+        { code: 'code-1', state: 'state-1' },
+        {
+          completeLink: async () => ({
+            userId: 'user-1',
+            appSessionToken: 'dst.token.sig',
+            rwgpsAccountId: '42',
+          }),
+          appStateStore,
+          env: {
+            TELEGRAM_BOT_TOKEN: 'bot-token-1',
+          },
+          sendMessage: async (token, request) => {
+            sent.push({ token, chatId: request.chatId, text: request.text });
+          },
+        },
+      );
+
+      expect(sent).toHaveLength(1);
+      expect(sent[0]?.text).toContain('RWGPS account linked successfully');
+      expect(sent[0]?.text).not.toContain('Your recent routes:');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

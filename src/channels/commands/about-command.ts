@@ -48,7 +48,11 @@ export async function handleAboutCommand(input: AboutCommandInput): Promise<bool
 }
 
 function isAboutCommand(text: string): boolean {
-  return /^\/about(?:@\w+)?\b/i.test(text.trim());
+  return /^\/about(?:@\w+)?\b/i.test(normalizeLeadingTelegramChars(text));
+}
+
+function normalizeLeadingTelegramChars(text: string): string {
+  return text.replace(/^(?:\s|\u200B|\u200C|\u200D|\u2060|\uFEFF)+/, '');
 }
 
 async function buildAboutReply(

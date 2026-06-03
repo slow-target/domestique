@@ -170,11 +170,12 @@ async function respond(
 }
 
 function isPrepareCommand(text: string): boolean {
-  return /^\/prepare(?:@\w+)?\b/i.test(text.trim());
+  return /^\/prepare(?:@\w+)?\b/i.test(normalizeLeadingTelegramChars(text));
 }
 
 function parsePrepareArgs(text: string): PrepareArgs {
-  const body = text.replace(/^\/prepare(?:@\w+)?\s*/i, '').trim();
+  const normalizedText = normalizeLeadingTelegramChars(text);
+  const body = normalizedText.replace(/^\/prepare(?:@\w+)?\s*/i, '').trim();
   if (!body) {
     return {};
   }
@@ -210,6 +211,10 @@ function normalizeRideName(value: string): string {
   const trimmed = value.trim().toLowerCase();
   const normalized = trimmed.replace(/[^a-z0-9-_]+/g, '-').replace(/^-+|-+$/g, '');
   return normalized || 'ride';
+}
+
+function normalizeLeadingTelegramChars(text: string): string {
+  return text.replace(/^(?:\s|\u200B|\u200C|\u200D|\u2060|\uFEFF)+/, '');
 }
 
 async function defaultPrepareFromRwgps(input: PrepareRwgpsInput): Promise<PrepareRwgpsResult> {

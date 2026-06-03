@@ -207,6 +207,34 @@ describe('handleTelegramWebhook', () => {
     expect(sent[0]?.text).toContain('/prepare latest --start <ISO> --pace <kmh>');
   });
 
+  it('handles /link when message starts with a hidden unicode prefix', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+
+    await handleTelegramWebhook(
+      {
+        update_id: 41,
+        message: {
+          date: 1_717_000_000,
+          chat: { id: 123 },
+          text: '\u200B/link',
+        },
+      },
+      {
+        botToken: 'token',
+        startRwgpsLink: async ({ userId }) => ({
+          authorizeUrl: `https://ridewithgps.com/oauth/authorize?state=${userId}`,
+          stateToken: 'state-token',
+        }),
+        sendMessage: async (_token, request) => {
+          sent.push(request);
+        },
+      },
+    );
+
+    expect(sent[0]?.text).toContain('Link your RWGPS account:');
+    expect(sent[0]?.text).toContain('https://ridewithgps.com/oauth/authorize?state=123');
+  });
+
   it('returns service-unavailable guidance when /link startup fails', async () => {
     const sent: Array<{ chatId: string; text: string }> = [];
 

@@ -175,6 +175,7 @@ async function notifyTelegramLinkSuccess(
     let routesList = '';
 
     if (accessToken) {
+      try {
         const routes = await fetchRwgpsUserRoutes(accessToken);
         const recentRoutes = routes.slice(0, 5);
         if (recentRoutes.length > 0) {
@@ -184,6 +185,12 @@ async function notifyTelegramLinkSuccess(
               .map((r) => `  • ${r.name} (ID: ${r.id})`)
               .join('\n');
         }
+      } catch (routeError) {
+        options.logger.error('rwgps.oauth.fetch_routes_failed', routeError, {
+          requestId: options.requestId,
+          userId,
+        });
+      }
     }
 
     const text =
