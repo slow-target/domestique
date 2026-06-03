@@ -97,12 +97,17 @@ export async function handleRwgpsCallbackApi(
       throw new Error('code and state are required');
     }
 
+    const appStateStore = options?.appStateStore ?? (await createAppStateStoreFromEnv(options?.env));
     const completeLink = options?.completeLink ?? completeRwgpsLink;
-    const result = await completeLink({
-      code: query.code,
-      stateToken: query.state,
-      env: options?.env,
-    });
+    const result = await completeLink(
+      {
+        code: query.code,
+        stateToken: query.state,
+        env: options?.env,
+      },
+      { appStateStore }
+    );
+
 
     logger.info('rwgps.oauth.callback', {
       requestId,
@@ -113,7 +118,7 @@ export async function handleRwgpsCallbackApi(
     await notifyTelegramLinkSuccess(result.userId, {
       logger,
       requestId,
-      appStateStore: options?.appStateStore,
+      appStateStore,
       sendMessage: options?.sendMessage,
       env: options?.env,
     });
@@ -170,7 +175,6 @@ async function notifyTelegramLinkSuccess(
     let routesList = '';
 
     if (accessToken) {
-      try {
         const routes = await fetchRwgpsUserRoutes(accessToken);
         const recentRoutes = routes.slice(0, 5);
         if (recentRoutes.length > 0) {
@@ -180,12 +184,6 @@ async function notifyTelegramLinkSuccess(
               .map((r) => `  • ${r.name} (ID: ${r.id})`)
               .join('\n');
         }
-      } catch (routeError) {
-        options.logger.error('rwgps.oauth.fetch_routes_failed', routeError, {
-          requestId: options.requestId,
-          userId,
-        });
-      }
     }
 
     const text =

@@ -7,6 +7,7 @@ import {
   type RwgpsBrokerConfig,
 } from '../auth/rwgps-broker.js';
 import { mintAppSessionToken } from '../auth/session-token.js';
+import type { AppStateStore } from '../app/user-store.js';
 
 export interface StartRwgpsLinkInput {
   userId: string;
@@ -58,11 +59,12 @@ export async function completeRwgpsLink(
   options?: {
     logger?: AppLogger;
     fetchImpl?: typeof fetch;
+    appStateStore?: AppStateStore;
   },
 ): Promise<HandleRwgpsCallbackResult> {
   const logger = options?.logger ?? createConsoleLogger();
   const config = loadRwgpsBrokerConfigFromEnv(input.env);
-  const appStateStore = await createAppStateStoreFromEnv(input.env);
+  const appStateStore = options?.appStateStore ?? (await createAppStateStoreFromEnv(input.env));
 
   try {
     const result = await handleRwgpsOauthCallback({

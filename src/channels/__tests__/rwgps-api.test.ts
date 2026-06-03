@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { InMemoryAppStateStore } from '../../app/user-store.js';
 import { handleRwgpsCallbackApi, handleRwgpsLinkStartApi } from '../rwgps-api.js';
 
@@ -116,5 +116,61 @@ describe('rwgps-api handlers', () => {
     expect(sent[0]?.token).toBe('bot-token-1');
     expect(sent[0]?.chatId).toBe('chat-latest');
     expect(sent[0]?.text).toContain('RWGPS account linked successfully');
+  });
+
+  it('includes recent user routes in telegram confirmation', async () => {
+    const appStateStore = new InMemoryAppStateStore();
+    appStateStore.setTelegramChat('user-1', 'chat-main', '2026-07-01T08:00:00Z');
+      appStateStore.setRwgpsToken(
+      'user-1',
+      { accessToken: 'token-abc', accountId: '42' },
+      '2026-07-01T07:55:00Z',
+    );
+
+    const sent: Array<{ token: string; chatId: string; text: string }> = [];
+
+    // Mock fetch for route listing
+      vi.stubGlobal('fetch', async (url: string | Request) => {
+      if (typeof url === 'string' && url.includes('users/current/routes.json')) {
+        return Response.json({
+          routes: [
+            { id: 1001, name: 'Morning Commute' },
+            { id: 1002, name: 'Saturday Long Ride' },
+          ],
+        });
+      }
+        const urlStr = typeof url === 'string' ? url : url.url;
+        throw new Error(`Unexpected fetch call: ${urlStr}`);
+      });
+
+    try {
+      await handleRwgpsCallbackApi(
+        { code: 'code-1', state: 'state-1' },
+        {
+          completeLink: async () => ({
+            userId: 'user-1',
+            appSessionToken: 'dst.token.sig',
+            rwgpsAccountId: '42',
+          }),
+          appStateStore,
+          env: {
+            TELEGRAM_BOT_TOKEN: 'bot-token-1',
+          },
+          sendMessage: async (token, request) => {
+            sent.push({ token, chatId: request.chatId, text: request.text });
+          },
+        },
+      );
+
+      expect(sent).toHaveLength(1);
+      const message = sent[0]?.text ?? '';
+      expect(message).toContain('Your recent routes:');
+      expect(message).toContain('Morning Commute');
+      expect(message).toContain('ID: 1001');
+      expect(message).toContain('Saturday Long Ride');
+      expect(message).toContain('ID: 1002');
+    } finally {
+        vi.unstubAllGlobals();
+    }
   });
 });
