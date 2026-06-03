@@ -259,8 +259,8 @@ export async function fetchRwgpsUserRoutes(accessToken: string): Promise<RwgpsRo
     return [];
   }
 
-  // Fetch the latest 5 using offset from the end
-  const limit = 5;
+  // Fetch the latest 10 using offset from the end
+  const limit = 10;
   const offset = Math.max(0, totalCount - limit);
   const listRes = await fetch(
     `https://ridewithgps.com/users/${userId}/routes.json?offset=${offset}&limit=${limit}`,

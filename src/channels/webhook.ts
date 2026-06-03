@@ -2,11 +2,6 @@ import { answerRideQuestionForRideWithLiveTools } from '../agent/ride-agent.js';
 import { createConsoleLogger, type AppLogger } from '../observability/logger.js';
 import { type AppStateStore } from '../app/user-store.js';
 import { createAppStateStoreFromEnv } from '../app/file-user-store.js';
-import {
-  handleRideCommand,
-  InMemoryRideSessionStore,
-  type RideCommandDependencies,
-} from './ride-session.js';
 import { applyDetectedPreferenceUpdate } from './preferences.js';
 import {
   normalizeTelegramUpdate,
@@ -35,12 +30,10 @@ export interface TelegramWebhookDependencies {
   getBotIdentity?: (token: string) => Promise<TelegramBotIdentity | undefined>;
   startRwgpsLink?: (input: StartRwgpsLinkInput) => Promise<{ authorizeUrl: string; stateToken: string }>;
   prepareFromRwgps?: (input: PrepareRwgpsInput) => Promise<PrepareRwgpsResult>;
-  rideCommands?: RideCommandDependencies;
   appStateStore?: AppStateStore;
   logger?: AppLogger;
 }
 
-const defaultSessionStore = new InMemoryRideSessionStore();
 const defaultAppStateStorePromise = createAppStateStoreFromEnv();
 const defaultLogger = createConsoleLogger();
 
@@ -92,45 +85,14 @@ export async function handleTelegramWebhook(
       return;
     }
 
-    const rideCommandDeps: RideCommandDependencies = {
-      sessionStore: deps.rideCommands?.sessionStore ?? defaultSessionStore,
-      listRides: deps.rideCommands?.listRides,
-      prepareRide: deps.rideCommands?.prepareRide,
-      appStateStore,
-      actorId,
-    };
     const text = getRequiredTelegramText(normalized);
 
-    const rideCommand = await handleRideCommand(
-      actorId,
-      text,
-      normalized.timestampIso,
-      rideCommandDeps,
-    );
-    if (rideCommand.handled) {
-      await appStateStore.recordUtterance({
-        actorId,
-        channel: 'telegram',
-        chatId: normalized.chatId,
-        direction: 'outbound',
-        text: rideCommand.replyText,
-        rideName: normalized.rideName,
-        timestampIso: normalized.timestampIso,
-      });
-      await sendMessage(deps.botToken, {
-        chatId: normalized.chatId,
-        text: rideCommand.replyText ?? 'Done.',
-      });
-      return;
-    }
-
-    const activeRide = rideCommandDeps.sessionStore?.get(actorId, normalized.timestampIso);
     if (await handleTelegramCommand({
       text,
       actorId,
       chatId: normalized.chatId,
       timestampIso: normalized.timestampIso,
-      activeRide,
+      activeRide: undefined,
       defaultRideName: deps.defaultRideName,
       botToken: deps.botToken,
       appStateStore,
@@ -143,13 +105,13 @@ export async function handleTelegramWebhook(
       return;
     }
 
-    const rideName = parseRideName(text) ?? activeRide?.rideName ?? deps.defaultRideName;
+    const rideName = parseRideName(text) ?? deps.defaultRideName;
 
     if (!rideName && isRideUpdateIntent(text)) {
       logger.info('telegram.update.rejected_no_ride', { actorId, chatId: normalized.chatId });
       await sendMessage(deps.botToken, {
         chatId: normalized.chatId,
-        text: 'I have no ride currently in my context. Use /ride <name> --start <ISO> --pace <kmh> first.',
+        text: 'I have no ride currently in my context. Use /ride to get started.',
       });
       return;
     }

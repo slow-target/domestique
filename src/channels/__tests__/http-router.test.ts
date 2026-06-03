@@ -194,7 +194,7 @@ describe('http-router', () => {
           message: {
             date: 1_717_000_000,
             chat: { id: 123 },
-            text: '/ride clear',
+            text: '/about',
           },
         },
       },
@@ -207,7 +207,7 @@ describe('http-router', () => {
     );
 
     expect(response.statusCode).toBe(200);
-    expect(sent[0]?.text).toContain('Ride context cleared');
+    expect(sent[0]?.text).toContain('domestique');
   });
 
   it('routes namespaced telegram webhook requests', async () => {
@@ -222,7 +222,7 @@ describe('http-router', () => {
           message: {
             date: 1_717_000_001,
             chat: { id: 456 },
-            text: '/ride clear',
+            text: '/about',
           },
         },
       },
@@ -235,7 +235,7 @@ describe('http-router', () => {
     );
 
     expect(response.statusCode).toBe(200);
-    expect(sent[0]?.text).toContain('Ride context cleared');
+    expect(sent[0]?.text).toContain('domestique');
   });
 
   it('routes RWGPS start and callback endpoints', async () => {

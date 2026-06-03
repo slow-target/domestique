@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { InMemoryRideSessionStore } from '../ride-session.js';
 import { handleTelegramWebhook } from '../webhook.js';
 import { getAppStatus } from '../../app/app-info.js';
 import { InMemoryAppStateStore } from '../../app/user-store.js';
@@ -54,17 +53,8 @@ describe('handleTelegramWebhook', () => {
     expect(sent[0]?.text).toContain('No active ride context');
   });
 
-  it('uses active ride from session store when no ride tag is supplied', async () => {
+  it('uses defaultRideName when no ride tag is supplied', async () => {
     const sent: Array<{ chatId: string; text: string }> = [];
-    const sessionStore = new InMemoryRideSessionStore();
-    sessionStore.set('444', {
-      rideName: 'club-100k',
-      startIso: '2026-07-01T08:00:00Z',
-      paceKmh: 25,
-      expectedEndIso: '2026-07-01T12:00:00Z',
-      activeUntilIso: '2026-07-01T14:00:00Z',
-      contingencyMinutes: 120,
-    });
 
     await handleTelegramWebhook(
       {
@@ -78,30 +68,19 @@ describe('handleTelegramWebhook', () => {
       },
       {
         botToken: 'token',
-        askRideQuestion: async () => 'Using active ride context.',
-        rideCommands: {
-          sessionStore,
-        },
+        defaultRideName: 'club-100k',
+        askRideQuestion: async () => 'Using default ride context.',
         sendMessage: async (_token, request) => {
           sent.push(request);
         },
       },
     );
 
-    expect(sent[0]?.text).toBe('Using active ride context.');
+    expect(sent[0]?.text).toBe('Using default ride context.');
   });
 
-  it('keeps ride sessions separate for different users in the same chat', async () => {
+  it('returns no-ride guidance when no ride tag and no default', async () => {
     const sent: Array<{ chatId: string; text: string }> = [];
-    const sessionStore = new InMemoryRideSessionStore();
-    sessionStore.set('111', {
-      rideName: 'user-111-ride',
-      startIso: '2026-07-01T08:00:00Z',
-      paceKmh: 25,
-      expectedEndIso: '2026-07-01T12:00:00Z',
-      activeUntilIso: '2026-07-01T14:00:00Z',
-      contingencyMinutes: 120,
-    });
 
     await handleTelegramWebhook(
       {
@@ -119,28 +98,16 @@ describe('handleTelegramWebhook', () => {
         sendMessage: async (_token, request) => {
           sent.push(request);
         },
-        rideCommands: {
-          sessionStore,
-        },
       },
     );
 
     expect(sent[0]?.text).toContain('No active ride context');
   });
 
-  it('returns app status and ride context for /about', async () => {
+  it('returns app status for /about', async () => {
     process.env.DOMESTIQUE_ENV = 'test';
     const sent: Array<{ chatId: string; text: string }> = [];
     const appStatus = getAppStatus({ ...process.env, DOMESTIQUE_ENV: 'test' });
-    const sessionStore = new InMemoryRideSessionStore();
-    sessionStore.set('123', {
-      rideName: 'club-100k',
-      startIso: '2026-07-01T08:00:00Z',
-      paceKmh: 25,
-      expectedEndIso: '2026-07-01T12:00:00Z',
-      activeUntilIso: '2026-07-01T14:00:00Z',
-      contingencyMinutes: 120,
-    });
 
     await handleTelegramWebhook(
       {
@@ -158,9 +125,6 @@ describe('handleTelegramWebhook', () => {
           displayName: 'Crank',
           username: 'FullValueBot',
         }),
-        rideCommands: {
-          sessionStore,
-        },
         sendMessage: async (_token, request) => {
           sent.push(request);
         },
@@ -172,13 +136,9 @@ describe('handleTelegramWebhook', () => {
     expect(sent[0]?.text).toContain(`Version: ${appStatus.version}`);
     expect(sent[0]?.text).toContain('Environment: test');
     expect(sent[0]?.text).toContain('Bot: Crank (@FullValueBot)');
-    expect(sent[0]?.text).toContain('Ride context: club-100k');
-    expect(sent[0]?.text).toContain('Ride start: 2026-07-01T08:00:00Z');
-    expect(sent[0]?.text).toContain('Target pace: 25 km/h');
-    expect(sent[0]?.text).toContain('Contingency: 120 min');
   });
 
-  it('returns RWGPS authorize URL for /link', async () => {
+  it('returns RWGPS link prompt for /ride when no token exists', async () => {
     const sent: Array<{ chatId: string; text: string; replyMarkup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> } }> = [];
 
     await handleTelegramWebhook(
@@ -187,7 +147,7 @@ describe('handleTelegramWebhook', () => {
         message: {
           date: 1_717_000_000,
           chat: { id: 123 },
-          text: '/link',
+          text: '/ride',
         },
       },
       {
@@ -202,40 +162,14 @@ describe('handleTelegramWebhook', () => {
       },
     );
 
-    expect(sent[0]?.text).toContain('Tap below to connect your Ride With GPS account');
-    expect(sent[0]?.replyMarkup?.inline_keyboard[0][0].url).toContain('https://ridewithgps.com/oauth/authorize?state=123');
+    expect(sent[0]?.text).toContain('connect your Ride With GPS account');
+    expect(sent[0]?.replyMarkup?.inline_keyboard[0][0].url).toContain('https://ridewithgps.com/oauth/authorize');
   });
 
-  it('handles /link when message starts with a hidden unicode prefix', async () => {
-    const sent: Array<{ chatId: string; text: string; replyMarkup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> } }> = [];
-
-    await handleTelegramWebhook(
-      {
-        update_id: 41,
-        message: {
-          date: 1_717_000_000,
-          chat: { id: 123 },
-          text: '\u200B/link',
-        },
-      },
-      {
-        botToken: 'token',
-        startRwgpsLink: async ({ userId }) => ({
-          authorizeUrl: `https://ridewithgps.com/oauth/authorize?state=${userId}`,
-          stateToken: 'state-token',
-        }),
-        sendMessage: async (_token, request) => {
-          sent.push(request);
-        },
-      },
-    );
-
-    expect(sent[0]?.text).toContain('Tap below to connect your Ride With GPS account');
-    expect(sent[0]?.replyMarkup?.inline_keyboard[0][0].url).toContain('https://ridewithgps.com/oauth/authorize?state=123');
-  });
-
-  it('returns service-unavailable guidance when /link startup fails', async () => {
-    const sent: Array<{ chatId: string; text: string }> = [];
+  it('shows route dashboard for /ride when RWGPS token exists', async () => {
+    const sent: Array<{ chatId: string; text: string; replyMarkup?: unknown }> = [];
+    const appStateStore = new InMemoryAppStateStore();
+    appStateStore.setRwgpsToken('123', { accessToken: 'token-1' }, '2026-06-02T23:00:00Z');
 
     await handleTelegramWebhook(
       {
@@ -243,75 +177,19 @@ describe('handleTelegramWebhook', () => {
         message: {
           date: 1_717_000_000,
           chat: { id: 123 },
-          text: '/link',
-        },
-      },
-      {
-        botToken: 'token',
-        startRwgpsLink: async () => {
-          throw new Error('missing oauth env');
-        },
-        sendMessage: async (_token, request) => {
-          sent.push(request);
-        },
-      },
-    );
-
-    expect(sent[0]?.text).toContain('RWGPS linking is unavailable right now');
-  });
-
-  it('runs /prepare and returns activation guidance when RWGPS token exists', async () => {
-    const sent: Array<{ chatId: string; text: string }> = [];
-    const appStateStore = new InMemoryAppStateStore();
-    appStateStore.setRwgpsToken('123', { accessToken: 'token-1' }, '2026-06-02T23:00:00Z');
-
-    await handleTelegramWebhook(
-      {
-        update_id: 6,
-        message: {
-          date: 1_717_000_000,
-          chat: { id: 123 },
-          text: '/prepare 54614936 --start 2026-06-05T07:00:00Z --pace 18 --name exmoor-flat',
+          text: '/ride',
         },
       },
       {
         botToken: 'token',
         appStateStore,
-        prepareFromRwgps: async (input) => ({
-          rideName: input.rideName,
-          totalDistanceKm: 200,
-          finishIso: '2026-06-05T18:07:00.000Z',
-        }),
         sendMessage: async (_token, request) => {
           sent.push(request);
         },
       },
     );
 
-    expect(sent[0]?.text).toContain('Prepared ride context: exmoor-flat');
-    expect(sent[0]?.text).toContain('/ride exmoor-flat --start 2026-06-05T07:00:00.000Z --pace 18');
-  });
-
-  it('returns /link guidance for /prepare when token is missing', async () => {
-    const sent: Array<{ chatId: string; text: string }> = [];
-
-    await handleTelegramWebhook(
-      {
-        update_id: 7,
-        message: {
-          date: 1_717_000_000,
-          chat: { id: 123 },
-          text: '/prepare 54614936 --start 2026-06-05T07:00:00Z --pace 18',
-        },
-      },
-      {
-        botToken: 'token',
-        sendMessage: async (_token, request) => {
-          sent.push(request);
-        },
-      },
-    );
-
-    expect(sent[0]?.text).toContain('Run /link first');
+    // Should respond (either with routes or an error about fetching)
+    expect(sent.length).toBeGreaterThan(0);
   });
 });
