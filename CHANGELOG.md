@@ -1,5 +1,23 @@
 # Changelog
 
+## [0.4.0](https://github.com/slowtarget/domestique/compare/domestique-v0.3.0...domestique-v0.4.0) (2026-06-02)
+
+
+### Features
+
+* **api:** add HTTP about endpoint ([617eb6e](https://github.com/slowtarget/domestique/commit/617eb6e6ba3548ebb4f3f055eaf166585313e016))
+* **auth:** send telegram confirmation after rwgps link ([ef91957](https://github.com/slowtarget/domestique/commit/ef919579b88dffc8db41b1f6e3604378f15d40f6))
+* **deploy:** configure telegram commands across chat scopes ([4e2f75f](https://github.com/slowtarget/domestique/commit/4e2f75f8806d7a4ca7ce5967766f468ac7e894e1))
+* **telegram:** add modular commands and rwgps prepare flow ([4bd36e3](https://github.com/slowtarget/domestique/commit/4bd36e34c829ccd7018e2b248dd3651ba37b7fb5))
+* validate rwgps token on callback and fetch recent routes for confirmation ([5559653](https://github.com/slowtarget/domestique/commit/5559653e96fe200aa64057b7dfedad0dd7853f53))
+
+
+### Bug Fixes
+
+* **auth:** remove invalid rwgps oauth scope ([7e76c02](https://github.com/slowtarget/domestique/commit/7e76c020405f62daf76be09884e2e65b5e39aa59))
+* **prepare:** detect private routes and guide user to /link auth ([da8ae6e](https://github.com/slowtarget/domestique/commit/da8ae6ee2e31b0cda4d77043af59fad85d027c0d))
+* **runtime:** resolve package metadata lookup in lambda ([2fe4e45](https://github.com/slowtarget/domestique/commit/2fe4e45f0a95e0dcc67a3a33071f09d779f0628c))
+
 ## [0.3.0](https://github.com/slowtarget/domestique/compare/domestique-v0.2.0...domestique-v0.3.0) (2026-06-02)
 
 
