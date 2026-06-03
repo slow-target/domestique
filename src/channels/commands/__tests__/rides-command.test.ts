@@ -25,7 +25,7 @@ describe('handleRidesCommand', () => {
     const store = new InMemoryAppStateStore();
 
     const handled = await handleRidesCommand({
-      text: '/ride',
+      text: '/rides',
       actorId: 'user-1',
       chatId: 'chat-1',
       timestampIso: '2026-06-03T08:00:00Z',
@@ -45,7 +45,7 @@ describe('handleRidesCommand', () => {
     store.saveRideContext('user-1', 'route-456', { name: 'test2' });
 
     const handled = await handleRidesCommand({
-      text: '/ride',
+      text: '/rides',
       actorId: 'user-1',
       chatId: 'chat-1',
       timestampIso: '2026-06-03T08:00:00Z',

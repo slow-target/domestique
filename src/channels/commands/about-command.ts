@@ -27,6 +27,8 @@ export async function handleAboutCommand(input: AboutCommandInput): Promise<bool
     input.activeRide,
     input.defaultRideName,
     input.getBotIdentity ?? getTelegramBotIdentity,
+    input.appStateStore,
+    input.actorId,
   );
 
   await input.appStateStore.recordUtterance({
@@ -61,6 +63,8 @@ async function buildAboutReply(
   activeRide: ActiveRideSession | undefined,
   defaultRideName: string | undefined,
   getBotIdentity: (token: string) => Promise<TelegramBotIdentity | undefined>,
+  appStateStore: AppStateStore,
+  actorId: string,
 ): Promise<string> {
   const appStatus = getAppStatus();
   const botIdentity = await getBotIdentity(botToken).catch(() => undefined);
@@ -77,6 +81,14 @@ async function buildAboutReply(
         `Ride context: ${formatDefaultRideContext(defaultRideName)}`,
         'Ride status: no active ride session',
       ];
+
+  // Show prepared rides from store
+  const user = await appStateStore.getUser(actorId);
+  const preparedRides = (user?.rides ?? []).filter((r) => r.status === 'active' && r.context);
+  const preparedSummary = preparedRides.length > 0
+    ? [`Prepared rides: ${preparedRides.map((r) => r.rideName).join(', ')}`]
+    : ['Prepared rides: none'];
+
   const botSummary = botIdentity
     ? [`Bot: ${formatBotIdentity(botIdentity)}`]
     : ['Bot: unavailable'];
@@ -89,6 +101,7 @@ async function buildAboutReply(
     `Time: ${nowIso}`,
     ...botSummary,
     ...rideSummary,
+    ...preparedSummary,
   ].join('\n');
 }
 

@@ -96,6 +96,8 @@ export async function handleTelegramWebhook(
       sessionStore: deps.rideCommands?.sessionStore ?? defaultSessionStore,
       listRides: deps.rideCommands?.listRides,
       prepareRide: deps.rideCommands?.prepareRide,
+      appStateStore,
+      actorId,
     };
     const text = getRequiredTelegramText(normalized);
 

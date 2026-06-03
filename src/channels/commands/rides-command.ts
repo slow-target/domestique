@@ -46,7 +46,7 @@ export async function handleRidesCommand(input: RidesCommandInput): Promise<bool
 }
 
 function isRidesCommand(text: string): boolean {
-  return /^\/rides?(?:@\w+)?\s*$/i.test(normalizeLeadingTelegramChars(text));
+  return /^\/rides(?:@\w+)?\s*$/i.test(normalizeLeadingTelegramChars(text));
 }
 
 function normalizeLeadingTelegramChars(text: string): string {

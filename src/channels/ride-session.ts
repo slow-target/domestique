@@ -1,4 +1,5 @@
 import { loadRideContext } from '../agent/context-store.js';
+import type { AppStateStore } from '../app/user-store.js';
 
 export interface ActiveRideSession {
   rideName: string;
@@ -27,6 +28,8 @@ export interface RideCommandDependencies {
   listRides?: () => Promise<string[]>;
   prepareRide?: (input: RidePreparationInput) => Promise<RidePreparationResult>;
   sessionStore?: RideSessionStore;
+  appStateStore?: AppStateStore;
+  actorId?: string;
 }
 
 export interface RideCommandResult {
@@ -442,7 +445,7 @@ async function prepareRideSession(
   paceKmh: number,
   deps: RideCommandDependencies,
 ): Promise<RidePreparationResult | { error: string }> {
-  const prepare = deps.prepareRide ?? defaultPrepareRide;
+  const prepare = deps.prepareRide ?? ((input: RidePreparationInput) => defaultPrepareRide(input, deps));
 
   try {
     return await prepare({
@@ -457,8 +460,11 @@ async function prepareRideSession(
   }
 }
 
-async function defaultPrepareRide(input: RidePreparationInput): Promise<RidePreparationResult> {
-  const context = await loadRideContext(input.rideName);
+async function defaultPrepareRide(input: RidePreparationInput, deps: RideCommandDependencies): Promise<RidePreparationResult> {
+  const context = await loadRideContext(input.rideName, {
+    appStateStore: deps.appStateStore,
+    userId: deps.actorId,
+  });
 
   const start = new Date(input.startIso);
   const durationHours = context.meta.total_distance_km / input.paceKmh;
