@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { createLambdaHttpHandler, createLambdaHttpHandlerFromEnv } from '../lambda-http.js';
+import { mintAppSessionToken } from '../../auth/session-token.js';
+
+const SESSION_SECRET = 'test-session-secret';
+const validToken = mintAppSessionToken({ secret: SESSION_SECRET, userId: 'user-1' }).token;
+const AUTH_HEADERS = { authorization: `Bearer ${validToken}` };
 
 describe('lambda-http', () => {
   it('routes health requests from API Gateway events', async () => {
@@ -41,11 +46,13 @@ describe('lambda-http', () => {
   it('routes ask requests from API Gateway events', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       askRideQuestion: async () => 'ready',
     });
 
     const response = await handler({
       rawPath: '/ask',
+      headers: AUTH_HEADERS,
       body: JSON.stringify({
         ride: 'club-100k',
         text: 'how am i doing?',
@@ -66,6 +73,7 @@ describe('lambda-http', () => {
   it('normalizes stage-prefixed paths', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       startRwgpsLinkApi: async ({ userId }) => ({
         authorizeUrl: `https://example.test/auth?userId=${userId}&stage=stage-test`,
       }),
@@ -73,6 +81,7 @@ describe('lambda-http', () => {
 
     const response = await handler({
       rawPath: '/dev/rwgps/link/start',
+      headers: AUTH_HEADERS,
       body: JSON.stringify({ userId: 'user-1' }),
       requestContext: {
         stage: 'dev',
@@ -90,6 +99,7 @@ describe('lambda-http', () => {
   it('decodes base64 request bodies', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       askRideQuestion: async () => 'decoded',
     });
 
@@ -105,6 +115,7 @@ describe('lambda-http', () => {
 
     const response = await handler({
       rawPath: '/ask',
+      headers: AUTH_HEADERS,
       body: encodedBody,
       isBase64Encoded: true,
       requestContext: {
@@ -141,11 +152,13 @@ describe('lambda-http', () => {
 
     try {
       const handler = createLambdaHttpHandlerFromEnv({
+        sessionSecret: SESSION_SECRET,
         askRideQuestion: async () => 'env-ok',
       });
 
       const response = await handler({
         rawPath: '/ask',
+        headers: AUTH_HEADERS,
         body: JSON.stringify({
           ride: 'club-100k',
           text: 'env test',
@@ -173,11 +186,13 @@ describe('lambda-http', () => {
   it('injects userId from JWT authorizer claims for ask route', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       askRideQuestion: async ({ userId }) => `user:${userId ?? 'none'}`,
     });
 
     const response = await handler({
       rawPath: '/ask',
+      headers: AUTH_HEADERS,
       body: JSON.stringify({
         ride: 'club-100k',
         text: 'who am i?',
@@ -205,6 +220,7 @@ describe('lambda-http', () => {
   it('injects userId from authorizer claims for RWGPS link start route', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       startRwgpsLinkApi: async ({ userId }) => ({
         authorizeUrl: `https://example.test/auth?state=state-for-${userId}`,
       }),
@@ -212,6 +228,7 @@ describe('lambda-http', () => {
 
     const response = await handler({
       rawPath: '/rwgps/link/start',
+      headers: AUTH_HEADERS,
       body: JSON.stringify({}),
       requestContext: {
         authorizer: {
@@ -232,6 +249,7 @@ describe('lambda-http', () => {
   it('injects userId from principalId for REST API authorizers', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       startRwgpsLinkApi: async ({ userId }) => ({
         authorizeUrl: `https://example.test/auth?state=state-for-${userId}`,
       }),
@@ -240,6 +258,7 @@ describe('lambda-http', () => {
     const response = await handler({
       path: '/rwgps/link/start',
       httpMethod: 'POST',
+      headers: AUTH_HEADERS,
       body: JSON.stringify({}),
       requestContext: {
         authorizer: {
@@ -255,12 +274,14 @@ describe('lambda-http', () => {
   it('supports API Gateway REST API v1 path and method fields', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       askRideQuestion: async () => 'v1-ok',
     });
 
     const response = await handler({
       path: '/ask',
       httpMethod: 'POST',
+      headers: AUTH_HEADERS,
       body: JSON.stringify({
         ride: 'club-100k',
         text: 'v1 compatibility?',
@@ -276,11 +297,13 @@ describe('lambda-http', () => {
   it('falls back to requestContext.path for REST API v1 events', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       askRideQuestion: async () => 'ctx-path-ok',
     });
 
     const response = await handler({
       httpMethod: 'POST',
+      headers: AUTH_HEADERS,
       body: JSON.stringify({
         ride: 'club-100k',
         text: 'requestContext path?',
@@ -300,12 +323,14 @@ describe('lambda-http', () => {
   it('supports correlation headers from multiValueHeaders', async () => {
     const handler = createLambdaHttpHandler({
       botToken: 'token',
+      sessionSecret: SESSION_SECRET,
       askRideQuestion: async () => 'mvh-ok',
     });
 
     const response = await handler({
       path: '/ask',
       httpMethod: 'POST',
+      headers: AUTH_HEADERS,
       multiValueHeaders: {
         'x-correlation-id': ['corr-mvh-1'],
       },

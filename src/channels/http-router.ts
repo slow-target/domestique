@@ -1,5 +1,6 @@
 import { answerRideQuestionForRideWithLiveTools } from '../agent/ride-agent.js';
 import { getAppStatus } from '../app/app-info.js';
+import { verifyAppSessionToken } from '../auth/session-token.js';
 import { handleAskApi, type AskApiRequest } from './api.js';
 import { handleRwgpsCallbackApi, handleRwgpsLinkStartApi } from './rwgps-api.js';
 import type { TelegramUpdate } from './telegram.js';
@@ -34,6 +35,7 @@ export interface HttpRouterResponse {
 export interface HttpRouterDependencies {
   botToken: string;
   webhookSecret?: string;
+  sessionSecret?: string;
   askRideQuestion?: TelegramWebhookDependencies['askRideQuestion'];
   askReadOnlyQuestion?: TelegramWebhookDependencies['askReadOnlyQuestion'];
   sendMessage?: TelegramWebhookDependencies['sendMessage'];
@@ -212,6 +214,14 @@ function getAllowedMethodsForPath(path: string): string[] | undefined {
   }
 }
 
+interface RouteContext {
+  request: HttpRouterRequest;
+  method: string;
+  deps: HttpRouterDependencies;
+  responseHeaders: Record<string, string>;
+  requestId: string | undefined;
+}
+
 async function routeKnownRequest(
   request: HttpRouterRequest,
   method: string,
@@ -222,90 +232,106 @@ async function routeKnownRequest(
     getHeaderValue(request.headers, 'x-correlation-id') ??
     getHeaderValue(request.headers, 'x-request-id');
 
+  const ctx: RouteContext = { request, method, deps, responseHeaders, requestId };
+
   if (method === 'GET' && request.path === '/health') {
     return okWithSchema(getAppStatus(), appStatusSchema, responseHeaders);
   }
-
   if (method === 'GET' && request.path === '/about') {
     return okWithSchema(getAppStatus(), aboutSchema, responseHeaders);
   }
-
   if (method === 'HEAD' && request.path === '/health') {
-    return {
-      statusCode: 200,
-      headers: responseHeaders,
-      body: '',
-    };
+    return { statusCode: 200, headers: responseHeaders, body: '' };
   }
-
   if (method === 'POST' && request.path === '/ask') {
-    const body = parseJsonBodyWithSchema<AskApiRequest>(request.body, askRequestSchema);
-    const result = await handleAskApi(
-      body,
-      deps.askRideQuestion ?? defaultAskRideQuestion,
-      {
-        requestId,
-      },
-    );
-    return okWithSchema(result, askResponseSchema, responseHeaders);
+    return routeAsk(ctx);
   }
-
   if (method === 'POST' && TELEGRAM_WEBHOOK_PATHS.has(request.path)) {
-    if (deps.webhookSecret) {
-      const provided = getHeaderValue(request.headers, 'x-telegram-bot-api-secret-token');
-      if (provided !== deps.webhookSecret) {
-        return {
-          statusCode: 401,
-          headers: responseHeaders,
-          body: JSON.stringify({ error: 'unauthorized' }),
-        };
-      }
-    }
-    const update = parseJsonBodyWithSchema(request.body, webhookRequestSchema) as unknown as TelegramUpdate;
-    await handleTelegramWebhook(update, {
-      botToken: deps.botToken,
-      askRideQuestion: deps.askRideQuestion,
-      askReadOnlyQuestion: deps.askReadOnlyQuestion,
-      sendMessage: deps.sendMessage,
-    });
-    return okWithSchema({ ok: true }, okResponseSchema, responseHeaders);
+    return routeTelegramWebhook(ctx);
   }
-
   if (method === 'POST' && request.path === '/rwgps/link/start') {
-    const body = parseJsonBodyWithSchema<{ userId: string }>(request.body, rwgpsStartRequestSchema);
-    const startRwgpsLinkApi = deps.startRwgpsLinkApi ?? handleRwgpsLinkStartApi;
-    const result = await startRwgpsLinkApi(
-      {
-        userId: body.userId,
-      },
-      {
-        requestId,
-      },
-    );
-    return okWithSchema(result, rwgpsStartResponseSchema, responseHeaders);
+    return routeRwgpsLinkStart(ctx);
   }
-
   if (method === 'GET' && request.path === '/rwgps/callback') {
-    const query = parseWithSchema(
-      {
-        code: request.query?.code,
-        state: request.query?.state,
-      },
-      rwgpsCallbackQuerySchema,
-    );
-    const completeRwgpsCallbackApi =
-      deps.completeRwgpsCallbackApi ?? handleRwgpsCallbackApi;
-    const result = await completeRwgpsCallbackApi(
-      {
-        code: query.code,
-        state: query.state,
-      },
-      {
-        requestId,
-      },
-    );
-    return okWithSchema(result, rwgpsCallbackResponseSchema, responseHeaders);
+    return routeRwgpsCallback(ctx);
   }
+  return undefined;
+}
 
+async function routeAsk(ctx: RouteContext): Promise<HttpRouterResponse> {
+  const authError = verifyBearerAuth(ctx.request.headers, ctx.deps.sessionSecret, ctx.responseHeaders);
+  if (authError) return authError;
+  const body = parseJsonBodyWithSchema<AskApiRequest>(ctx.request.body, askRequestSchema);
+  const result = await handleAskApi(
+    body,
+    ctx.deps.askRideQuestion ?? defaultAskRideQuestion,
+    { requestId: ctx.requestId },
+  );
+  return okWithSchema(result, askResponseSchema, ctx.responseHeaders);
+}
+
+async function routeTelegramWebhook(ctx: RouteContext): Promise<HttpRouterResponse> {
+  if (ctx.deps.webhookSecret) {
+    const provided = getHeaderValue(ctx.request.headers, 'x-telegram-bot-api-secret-token');
+    if (provided !== ctx.deps.webhookSecret) {
+      return { statusCode: 401, headers: ctx.responseHeaders, body: JSON.stringify({ error: 'unauthorized' }) };
+    }
+  }
+  const update = parseJsonBodyWithSchema(ctx.request.body, webhookRequestSchema) as unknown as TelegramUpdate;
+  await handleTelegramWebhook(update, {
+    botToken: ctx.deps.botToken,
+    askRideQuestion: ctx.deps.askRideQuestion,
+    askReadOnlyQuestion: ctx.deps.askReadOnlyQuestion,
+    sendMessage: ctx.deps.sendMessage,
+  });
+  return okWithSchema({ ok: true }, okResponseSchema, ctx.responseHeaders);
+}
+
+async function routeRwgpsLinkStart(ctx: RouteContext): Promise<HttpRouterResponse> {
+  const authError = verifyBearerAuth(ctx.request.headers, ctx.deps.sessionSecret, ctx.responseHeaders);
+  if (authError) return authError;
+  const body = parseJsonBodyWithSchema<{ userId: string }>(ctx.request.body, rwgpsStartRequestSchema);
+  const startRwgpsLinkApi = ctx.deps.startRwgpsLinkApi ?? handleRwgpsLinkStartApi;
+  const result = await startRwgpsLinkApi(
+    { userId: body.userId },
+    { requestId: ctx.requestId },
+  );
+  return okWithSchema(result, rwgpsStartResponseSchema, ctx.responseHeaders);
+}
+
+async function routeRwgpsCallback(ctx: RouteContext): Promise<HttpRouterResponse> {
+  const query = parseWithSchema(
+    { code: ctx.request.query?.code, state: ctx.request.query?.state },
+    rwgpsCallbackQuerySchema,
+  );
+  const completeRwgpsCallbackApi = ctx.deps.completeRwgpsCallbackApi ?? handleRwgpsCallbackApi;
+  const result = await completeRwgpsCallbackApi(
+    { code: query.code, state: query.state },
+    { requestId: ctx.requestId },
+  );
+  return okWithSchema(result, rwgpsCallbackResponseSchema, ctx.responseHeaders);
+}
+
+function verifyBearerAuth(
+  headers: Record<string, string | undefined> | undefined,
+  sessionSecret: string | undefined,
+  responseHeaders: Record<string, string>,
+): HttpRouterResponse | undefined {
+  if (!sessionSecret) {
+    return { statusCode: 500, headers: responseHeaders, body: JSON.stringify({ error: 'auth not configured' }) };
+  }
+  const authHeader = getHeaderValue(headers, 'authorization');
+  if (!authHeader) {
+    return { statusCode: 401, headers: responseHeaders, body: JSON.stringify({ error: 'missing authorization' }) };
+  }
+  const match = /^Bearer\s+(.+)$/i.exec(authHeader);
+  const token = match?.[1];
+  if (!token) {
+    return { statusCode: 401, headers: responseHeaders, body: JSON.stringify({ error: 'invalid authorization' }) };
+  }
+  const claims = verifyAppSessionToken(token, sessionSecret);
+  if (!claims) {
+    return { statusCode: 401, headers: responseHeaders, body: JSON.stringify({ error: 'invalid or expired token' }) };
+  }
   return undefined;
 }

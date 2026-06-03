@@ -72,10 +72,12 @@ export function createLambdaHttpHandlerFromEnv(
   }
 
   const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const sessionSecret = process.env.APP_SESSION_SECRET;
 
   return createLambdaHttpHandler({
     botToken,
     webhookSecret,
+    sessionSecret,
     ...overrides,
   });
 }

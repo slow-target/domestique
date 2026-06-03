@@ -1,6 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import { handleHttpRouter } from '../http-router.js';
 import { getAppStatus } from '../../app/app-info.js';
+import { mintAppSessionToken } from '../../auth/session-token.js';
+
+const SESSION_SECRET = 'test-session-secret';
+const validToken = mintAppSessionToken({ secret: SESSION_SECRET, userId: 'user-1' }).token;
+const validAuthHeader = `Bearer ${validToken}`;
+
+function withAuth(headers?: Record<string, string | undefined>): Record<string, string | undefined> {
+  return { authorization: validAuthHeader, ...headers };
+}
 
 describe('http-router', () => {
   describe('telegram webhook secret verification', () => {
@@ -144,7 +153,31 @@ describe('http-router', () => {
     expect(response.body).toContain('"environment":"test"');
   });
 
-  it('routes /ask requests', async () => {
+  it('routes /ask requests with valid auth', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/ask',
+        headers: withAuth(),
+        body: {
+          ride: 'club-100k',
+          text: 'how am i doing?',
+          lat: 51.3,
+          lon: -2.7,
+        },
+      },
+      {
+        botToken: 'token',
+        sessionSecret: SESSION_SECRET,
+        askRideQuestion: async () => 'ok',
+      },
+    );
+
+    expect(response.statusCode).toBe(200);
+    expect(response.body).toContain('ok');
+  });
+
+  it('rejects /ask without auth header', async () => {
     const response = await handleHttpRouter(
       {
         method: 'POST',
@@ -158,12 +191,35 @@ describe('http-router', () => {
       },
       {
         botToken: 'token',
-        askRideQuestion: async () => 'ok',
+        sessionSecret: SESSION_SECRET,
       },
     );
 
-    expect(response.statusCode).toBe(200);
-    expect(response.body).toContain('ok');
+    expect(response.statusCode).toBe(401);
+    expect(response.body).toContain('missing authorization');
+  });
+
+  it('rejects /ask with invalid token', async () => {
+    const response = await handleHttpRouter(
+      {
+        method: 'POST',
+        path: '/ask',
+        headers: { authorization: 'Bearer invalid-garbage' },
+        body: {
+          ride: 'club-100k',
+          text: 'how am i doing?',
+          lat: 51.3,
+          lon: -2.7,
+        },
+      },
+      {
+        botToken: 'token',
+        sessionSecret: SESSION_SECRET,
+      },
+    );
+
+    expect(response.statusCode).toBe(401);
+    expect(response.body).toContain('invalid or expired token');
   });
 
   it('returns clear 400 for invalid json body', async () => {
@@ -171,10 +227,12 @@ describe('http-router', () => {
       {
         method: 'POST',
         path: '/ask',
+        headers: withAuth(),
         body: '{not-json',
       },
       {
         botToken: 'token',
+        sessionSecret: SESSION_SECRET,
       },
     );
 
@@ -243,10 +301,12 @@ describe('http-router', () => {
       {
         method: 'POST',
         path: '/rwgps/link/start',
+        headers: withAuth(),
         body: { userId: 'user-1' },
       },
       {
         botToken: 'token',
+        sessionSecret: SESSION_SECRET,
         startRwgpsLinkApi: async ({ userId }) => ({
           authorizeUrl: `https://example.test/auth?userId=${userId}`,
           state: 'state-1',
@@ -317,9 +377,7 @@ describe('http-router', () => {
       {
         method: 'POST',
         path: '/ask',
-        headers: {
-          'x-correlation-id': 'corr-123',
-        },
+        headers: withAuth({ 'x-correlation-id': 'corr-123' }),
         body: {
           ride: 'club-100k',
           text: 'how am i doing?',
@@ -329,6 +387,7 @@ describe('http-router', () => {
       },
       {
         botToken: 'token',
+        sessionSecret: SESSION_SECRET,
         askRideQuestion: async () => 'ok',
       },
     );
@@ -344,15 +403,14 @@ describe('http-router', () => {
       {
         method: 'POST',
         path: '/rwgps/link/start',
-        headers: {
-          'X-Request-Id': 'req-456',
-        },
+        headers: withAuth({ 'X-Request-Id': 'req-456' }),
         body: {
           userId: 'user-1',
         },
       },
       {
         botToken: 'token',
+        sessionSecret: SESSION_SECRET,
         startRwgpsLinkApi: async (_body, options) => {
           observedRequestId = options?.requestId;
           return {
@@ -434,6 +492,7 @@ describe('http-router', () => {
       {
         method: 'post',
         path: '/ask',
+        headers: withAuth(),
         body: {
           ride: 'club-100k',
           text: 'how am i doing?',
@@ -443,6 +502,7 @@ describe('http-router', () => {
       },
       {
         botToken: 'token',
+        sessionSecret: SESSION_SECRET,
         askRideQuestion: async () => 'ok',
       },
     );

@@ -1,13 +1,12 @@
 /**
- * API Gateway Lambda authorizer for Telegram webhook requests.
+ * API Gateway Lambda authorizer.
  *
- * Validates the X-Telegram-Bot-Api-Secret-Token header against the
- * TELEGRAM_WEBHOOK_SECRET environment variable. Denies all requests
- * to webhook paths that don't carry the correct secret.
- *
- * Non-webhook paths are allowed through unconditionally (they don't
- * carry secrets and are either public or rely on other auth).
+ * - Telegram webhook paths: validates X-Telegram-Bot-Api-Secret-Token header
+ * - Protected API paths (/ask, /rwgps/link/start): validates Bearer session token
+ * - Other paths (health, about, rwgps/callback): allowed through
  */
+
+import { verifyAppSessionToken } from '../auth/session-token.js';
 
 export interface AuthorizerEvent {
   type?: string;
@@ -26,6 +25,7 @@ export interface AuthorizerEvent {
 
 export interface AuthorizerResult {
   isAuthorized: boolean;
+  context?: Record<string, string>;
 }
 
 const TELEGRAM_WEBHOOK_PATHS = new Set([
@@ -33,35 +33,71 @@ const TELEGRAM_WEBHOOK_PATHS = new Set([
   '/telegram/domestique/webhook',
 ]);
 
+const BEARER_AUTH_PATHS = new Set([
+  '/ask',
+  '/rwgps/link/start',
+]);
+
 export function createLambdaAuthorizer() {
   const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
+  const sessionSecret = process.env.APP_SESSION_SECRET;
 
   return async function lambdaAuthorizer(
     event: AuthorizerEvent,
   ): Promise<AuthorizerResult> {
     const path = extractPath(event);
 
-    // Only enforce secret on webhook paths
-    if (!isTelegramWebhookPath(path)) {
+    // Telegram webhook: validate secret token header
+    if (isTelegramWebhookPath(path)) {
+      if (!webhookSecret) {
+        return { isAuthorized: false };
+      }
+      const provided = getHeader(event.headers, 'x-telegram-bot-api-secret-token');
+      if (!provided || provided !== webhookSecret) {
+        return { isAuthorized: false };
+      }
       return { isAuthorized: true };
     }
 
-    if (!webhookSecret) {
-      // Misconfiguration — deny if secret not set
-      return { isAuthorized: false };
+    // Protected API paths: validate Bearer session token
+    if (isBearerAuthPath(path)) {
+      if (!sessionSecret) {
+        return { isAuthorized: false };
+      }
+      const authHeader = getHeader(event.headers, 'authorization');
+      if (!authHeader) {
+        return { isAuthorized: false };
+      }
+      const token = extractBearerToken(authHeader);
+      if (!token) {
+        return { isAuthorized: false };
+      }
+      const claims = verifyAppSessionToken(token, sessionSecret);
+      if (!claims) {
+        return { isAuthorized: false };
+      }
+      return {
+        isAuthorized: true,
+        context: { userId: claims.userId },
+      };
     }
 
-    const provided = getHeader(event.headers, 'x-telegram-bot-api-secret-token');
-    if (!provided || provided !== webhookSecret) {
-      return { isAuthorized: false };
-    }
-
+    // Public paths (health, about, rwgps/callback): allow through
     return { isAuthorized: true };
   };
 }
 
 function isTelegramWebhookPath(path: string): boolean {
   return TELEGRAM_WEBHOOK_PATHS.has(path);
+}
+
+function isBearerAuthPath(path: string): boolean {
+  return BEARER_AUTH_PATHS.has(path);
+}
+
+function extractBearerToken(header: string): string | undefined {
+  const match = /^Bearer\s+(.+)$/i.exec(header);
+  return match?.[1];
 }
 
 function extractPath(event: AuthorizerEvent): string {
