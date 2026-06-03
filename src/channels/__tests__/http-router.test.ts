@@ -3,6 +3,91 @@ import { handleHttpRouter } from '../http-router.js';
 import { getAppStatus } from '../../app/app-info.js';
 
 describe('http-router', () => {
+  describe('telegram webhook secret verification', () => {
+    it('rejects webhook request when secret is configured but header is missing', async () => {
+      const response = await handleHttpRouter(
+        {
+          method: 'POST',
+          path: '/telegram/webhook',
+          body: { update_id: 1, message: { date: 1, chat: { id: 1 }, text: 'hi' } },
+        },
+        {
+          botToken: 'token',
+          webhookSecret: 'correct-secret',
+        },
+      );
+
+      expect(response.statusCode).toBe(401);
+      expect(response.body).toContain('unauthorized');
+    });
+
+    it('rejects webhook request when secret header does not match', async () => {
+      const response = await handleHttpRouter(
+        {
+          method: 'POST',
+          path: '/telegram/domestique/webhook',
+          headers: { 'x-telegram-bot-api-secret-token': 'wrong-secret' },
+          body: { update_id: 1, message: { date: 1, chat: { id: 1 }, text: 'hi' } },
+        },
+        {
+          botToken: 'token',
+          webhookSecret: 'correct-secret',
+        },
+      );
+
+      expect(response.statusCode).toBe(401);
+      expect(response.body).toContain('unauthorized');
+    });
+
+    it('allows webhook request when secret header matches', async () => {
+      const sent: Array<{ chatId: string; text: string }> = [];
+
+      const response = await handleHttpRouter(
+        {
+          method: 'POST',
+          path: '/telegram/webhook',
+          headers: { 'x-telegram-bot-api-secret-token': 'correct-secret' },
+          body: {
+            update_id: 1,
+            message: { date: 1_717_000_000, chat: { id: 123 }, text: '/ride clear' },
+          },
+        },
+        {
+          botToken: 'token',
+          webhookSecret: 'correct-secret',
+          sendMessage: async (_token, request) => {
+            sent.push(request);
+          },
+        },
+      );
+
+      expect(response.statusCode).toBe(200);
+    });
+
+    it('allows webhook request when no secret is configured (backwards compatible)', async () => {
+      const sent: Array<{ chatId: string; text: string }> = [];
+
+      const response = await handleHttpRouter(
+        {
+          method: 'POST',
+          path: '/telegram/webhook',
+          body: {
+            update_id: 1,
+            message: { date: 1_717_000_000, chat: { id: 123 }, text: '/ride clear' },
+          },
+        },
+        {
+          botToken: 'token',
+          sendMessage: async (_token, request) => {
+            sent.push(request);
+          },
+        },
+      );
+
+      expect(response.statusCode).toBe(200);
+    });
+  });
+
   it('returns health payload', async () => {
     process.env.DOMESTIQUE_ENV = 'test';
 

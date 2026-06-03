@@ -33,6 +33,7 @@ export interface HttpRouterResponse {
 
 export interface HttpRouterDependencies {
   botToken: string;
+  webhookSecret?: string;
   askRideQuestion?: TelegramWebhookDependencies['askRideQuestion'];
   askReadOnlyQuestion?: TelegramWebhookDependencies['askReadOnlyQuestion'];
   sendMessage?: TelegramWebhookDependencies['sendMessage'];
@@ -250,6 +251,16 @@ async function routeKnownRequest(
   }
 
   if (method === 'POST' && TELEGRAM_WEBHOOK_PATHS.has(request.path)) {
+    if (deps.webhookSecret) {
+      const provided = getHeaderValue(request.headers, 'x-telegram-bot-api-secret-token');
+      if (provided !== deps.webhookSecret) {
+        return {
+          statusCode: 401,
+          headers: responseHeaders,
+          body: JSON.stringify({ error: 'unauthorized' }),
+        };
+      }
+    }
     const update = parseJsonBodyWithSchema(request.body, webhookRequestSchema) as unknown as TelegramUpdate;
     await handleTelegramWebhook(update, {
       botToken: deps.botToken,
