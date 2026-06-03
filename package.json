@@ -19,7 +19,8 @@
     "security:audit": "npm audit --audit-level=moderate",
     "security:prod": "npm audit --omit=dev --audit-level=moderate",
     "security:scan": "npm run security:audit && npm run security:prod",
-    "commitlint": "commitlint --from HEAD~1 --to HEAD"
+    "commitlint": "commitlint --from HEAD~1 --to HEAD",
+    "prepare": "husky"
   },
   "keywords": [
     "cycling",
@@ -35,6 +36,7 @@
     "@eslint/js": "^10.0.1",
     "@types/node": "^25.6.0",
     "eslint": "^10.2.0",
+    "husky": "^9.1.7",
     "tsx": "^4.21.0",
     "typescript": "^6.0.2",
     "typescript-eslint": "^8.58.2",
@@ -45,8 +47,8 @@
     "@aws-sdk/lib-dynamodb": "^3.1058.0",
     "fast-xml-parser": "^5.6.0",
     "openai": "^6.39.0",
-    "yaml": "^2.8.1",
     "tslib": "^2.8.1",
+    "yaml": "^2.8.1",
     "zod": "^4.4.3"
   }
 }
