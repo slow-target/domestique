@@ -45,20 +45,36 @@ describe('rwgps-broker', () => {
         appSessionSecret: secret,
       },
       appStateStore: store,
-      fetchImpl: async () =>
-        new Response(
+      fetchImpl: async (url: string | URL | Request) => {
+        let urlStr: string;
+        if (typeof url === 'string') {
+          urlStr = url;
+        } else if (url instanceof URL) {
+          urlStr = url.toString();
+        } else {
+          urlStr = url.url;
+        }
+        if (urlStr.includes('/oauth/token')) {
+          return new Response(
+            JSON.stringify({
+              access_token: 'access-1',
+              refresh_token: 'refresh-1',
+              user: { id: 42 },
+            }),
+            { status: 200, headers: { 'content-type': 'application/json' } },
+          );
+        }
+        // Profile fetch
+        return new Response(
           JSON.stringify({
-            access_token: 'access-1',
-            refresh_token: 'refresh-1',
-            user: { id: 42 },
+            user: { id: 42, display_name: 'Test Rider', metric_units: true, time_zone: 'Europe/London' },
+            slim_favorites: [
+              { associated_object_type: 'route', accociated_object_id: 1001 },
+            ],
           }),
-          {
-            status: 200,
-            headers: {
-              'content-type': 'application/json',
-            },
-          },
-        ),
+          { status: 200, headers: { 'content-type': 'application/json' } },
+        );
+      },
       now: new Date('2026-07-01T08:01:00Z'),
     });
 
@@ -69,6 +85,10 @@ describe('rwgps-broker', () => {
     expect(user?.rwgps.accessToken).toBe('access-1');
     expect(user?.rwgps.refreshToken).toBe('refresh-1');
     expect(user?.rwgps.accountId).toBe('42');
+    expect(user?.rwgps.displayName).toBe('Test Rider');
+    expect(user?.rwgps.metricUnits).toBe(true);
+    expect(user?.rwgps.timeZone).toBe('Europe/London');
+    expect(user?.rwgps.favouriteRouteIds).toEqual([1001]);
 
     const verified = verifyAppSessionToken(result.appSessionToken, secret, new Date('2026-07-01T08:05:00Z'));
     expect(verified?.userId).toBe('user-1');

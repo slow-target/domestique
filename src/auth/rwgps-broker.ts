@@ -130,35 +130,30 @@ export async function handleRwgpsOauthCallback(
 
   // Fetch user profile to store preferences
   const fetchImpl = input.fetchImpl ?? fetch;
-  let displayName: string | undefined;
-  let metricUnits: boolean | undefined;
-  let timeZone: string | undefined;
-  let favouriteRouteIds: number[] | undefined;
 
-  try {
-    const profileRes = await fetchImpl('https://ridewithgps.com/users/current.json', {
-      headers: { Authorization: `Bearer ${token.access_token}` },
-    });
-    if (profileRes.ok) {
-      const profile = (await profileRes.json()) as {
-        user?: {
-          display_name?: string;
-          name?: string;
-          metric_units?: boolean;
-          time_zone?: string;
-        };
-        slim_favorites?: Array<{ associated_object_type?: string; accociated_object_id?: number }>;
-      };
-      displayName = profile.user?.display_name || profile.user?.name || undefined;
-      metricUnits = typeof profile.user?.metric_units === 'boolean' ? profile.user.metric_units : undefined;
-      timeZone = profile.user?.time_zone || undefined;
-      favouriteRouteIds = profile.slim_favorites
-        ?.filter((f) => f.associated_object_type === 'route' && typeof f.accociated_object_id === 'number')
-        .map((f) => f.accociated_object_id as number);
-    }
-  } catch {
-    // Non-fatal: proceed without profile data
+  const profileRes = await fetchImpl('https://ridewithgps.com/users/current.json', {
+    headers: { Authorization: `Bearer ${token.access_token}` },
+  });
+  if (!profileRes.ok) {
+    throw new Error(
+      `RWGPS profile fetch failed (${profileRes.status}) — token may be invalid. Please run /link again.`,
+    );
   }
+  const profile = (await profileRes.json()) as {
+    user?: {
+      display_name?: string;
+      name?: string;
+      metric_units?: boolean;
+      time_zone?: string;
+    };
+    slim_favorites?: Array<{ associated_object_type?: string; accociated_object_id?: number }>;
+  };
+  const displayName = profile.user?.display_name || profile.user?.name || undefined;
+  const metricUnits = typeof profile.user?.metric_units === 'boolean' ? profile.user.metric_units : undefined;
+  const timeZone = profile.user?.time_zone || undefined;
+  const favouriteRouteIds = profile.slim_favorites
+    ?.filter((f) => f.associated_object_type === 'route' && typeof f.accociated_object_id === 'number')
+    .map((f) => f.accociated_object_id as number);
 
   await input.appStateStore.setRwgpsToken(
     claims.userId,
