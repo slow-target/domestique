@@ -179,7 +179,7 @@ describe('handleTelegramWebhook', () => {
   });
 
   it('returns RWGPS authorize URL for /link', async () => {
-    const sent: Array<{ chatId: string; text: string; replyMarkup?: Record<string, unknown> }> = [];
+    const sent: Array<{ chatId: string; text: string; replyMarkup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> } }> = [];
 
     await handleTelegramWebhook(
       {
@@ -207,7 +207,7 @@ describe('handleTelegramWebhook', () => {
   });
 
   it('handles /link when message starts with a hidden unicode prefix', async () => {
-    const sent: Array<{ chatId: string; text: string; replyMarkup?: unknown }> = [];
+    const sent: Array<{ chatId: string; text: string; replyMarkup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> } }> = [];
 
     await handleTelegramWebhook(
       {

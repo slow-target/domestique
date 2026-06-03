@@ -127,7 +127,7 @@ describe('rwgps-api handlers', () => {
       '2026-07-01T07:55:00Z',
     );
 
-    const sent: Array<{ token: string; chatId: string; text: string; replyMarkup?: Record<string, unknown> }> = [];
+    const sent: Array<{ token: string; chatId: string; text: string; replyMarkup?: { inline_keyboard: Array<Array<{ text: string; callback_data?: string; url?: string }>> } }> = [];
 
     // Mock fetch for route listing (count call + data call)
       vi.stubGlobal('fetch', async (url: string | Request) => {

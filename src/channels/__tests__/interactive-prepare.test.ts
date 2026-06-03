@@ -40,7 +40,7 @@ describe('interactive-prepare', () => {
     expect(sent).toHaveLength(1);
     expect(sent[0]?.text).toContain('When are you riding');
     expect(sent[0]?.text).toContain('25 km/h');
-    const markup = sent[0]?.replyMarkup as { inline_keyboard: Array<Array<{ callback_data: string }>> };
+    const markup = sent[0]?.replyMarkup as { inline_keyboard: Array<Array<{ callback_data: string; text: string }>> };
     expect(markup.inline_keyboard[0][0].callback_data).toContain('date:12345:25:');
     expect(markup.inline_keyboard[0][0].text).toBe('Today');
   });
