@@ -3,12 +3,59 @@ import { InMemoryAppStateStore } from '../../../app/user-store.js';
 import { handlePrepareCommand } from '../prepare-command.js';
 
 describe('handlePrepareCommand', () => {
-  it('returns usage when required args are missing', async () => {
+  it('shows route picker when called with no args and user has RWGPS token', async () => {
+    const sent: Array<{ chatId: string; text: string; replyMarkup?: unknown }> = [];
+    const store = new InMemoryAppStateStore();
+    store.setRwgpsToken('user-1', { accessToken: 'token-1' });
+
+    const handled = await handlePrepareCommand({
+      text: '/prepare',
+      actorId: 'user-1',
+      chatId: 'chat-1',
+      timestampIso: '2026-06-02T23:00:00Z',
+      botToken: 'token',
+      appStateStore: store,
+      sendMessage: async (_token, request) => {
+        sent.push(request);
+      },
+      fetchRoutes: async () => [
+        { id: 111, name: 'Route A' },
+        { id: 222, name: 'Route B' },
+      ],
+    });
+
+    expect(handled).toBe(true);
+    expect(sent[0]?.text).toContain('Pick a route');
+    const markup = sent[0]?.replyMarkup as { inline_keyboard: Array<Array<{ callback_data: string }>> };
+    expect(markup.inline_keyboard[0][0].callback_data).toBe('route:111');
+  });
+
+  it('tells user to /link when called with no args and no token', async () => {
     const sent: Array<{ chatId: string; text: string }> = [];
     const store = new InMemoryAppStateStore();
 
     const handled = await handlePrepareCommand({
       text: '/prepare',
+      actorId: 'user-1',
+      chatId: 'chat-1',
+      timestampIso: '2026-06-02T23:00:00Z',
+      botToken: 'token',
+      appStateStore: store,
+      sendMessage: async (_token, request) => {
+        sent.push(request);
+      },
+    });
+
+    expect(handled).toBe(true);
+    expect(sent[0]?.text).toContain('/link');
+  });
+
+  it('shows usage when some args are provided but incomplete', async () => {
+    const sent: Array<{ chatId: string; text: string }> = [];
+    const store = new InMemoryAppStateStore();
+
+    const handled = await handlePrepareCommand({
+      text: '/prepare 12345',
       actorId: 'user-1',
       chatId: 'chat-1',
       timestampIso: '2026-06-02T23:00:00Z',

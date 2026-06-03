@@ -21,7 +21,7 @@ export type {
   RwgpsLinkStartApiResponse,
 };
 
-interface RwgpsRoute {
+export interface RwgpsRoute {
   id: number;
   name: string;
 }
@@ -231,7 +231,7 @@ async function notifyTelegramLinkSuccess(
   }
 }
 
-async function fetchRwgpsUserRoutes(accessToken: string): Promise<RwgpsRoute[]> {
+export async function fetchRwgpsUserRoutes(accessToken: string): Promise<RwgpsRoute[]> {
   // First get user ID
   const countRes = await fetch('https://ridewithgps.com/users/current.json', {
     headers: { Authorization: `Bearer ${accessToken}` },

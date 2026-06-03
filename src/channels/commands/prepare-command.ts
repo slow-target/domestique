@@ -8,6 +8,8 @@ import { ingestRwgps, parseRwgpsUrl } from '../../prep/ingest-rwgps.js';
 import { simplifyRoute } from '../../prep/simplify-route.js';
 import type { sendTelegramMessage } from '../telegram.js';
 import type { RideContext } from '../../prep/types.js';
+import type { TelegramInlineKeyboardMarkup } from '../types.js';
+import { fetchRwgpsUserRoutes } from '../rwgps-api.js';
 
 interface PrepareArgs {
   sourceToken?: string;
@@ -42,6 +44,7 @@ export interface PrepareCommandInput {
   sendMessage: typeof sendTelegramMessage;
   logger?: AppLogger;
   prepareFromRwgps?: (input: PrepareRwgpsInput) => Promise<PrepareRwgpsResult>;
+  fetchRoutes?: (accessToken: string) => Promise<Array<{ id: number; name: string }>>;
 }
 
 export async function handlePrepareCommand(input: PrepareCommandInput): Promise<boolean> {
@@ -50,10 +53,16 @@ export async function handlePrepareCommand(input: PrepareCommandInput): Promise<
   }
 
   const args = parsePrepareArgs(input.text);
+
+  // No args → interactive route picker
+  if (!args.sourceToken) {
+    return showRoutePicker(input);
+  }
+
   const usage =
     'Usage: /prepare <rwgps-route-id|rwgps-url> --start <ISO> --pace <kmh> [--name <ride-name>]';
 
-  if (!args.sourceToken || !args.startIso || !args.paceKmh) {
+  if (!args.startIso || !args.paceKmh) {
     await respond(input, usage);
     return true;
   }
@@ -145,6 +154,61 @@ export async function handlePrepareCommand(input: PrepareCommandInput): Promise<
       : `Failed to prepare route ${routeId}. Confirm route access and retry. If needed, run /link again.`;
 
     await respond(input, userMessage);
+    return true;
+  }
+}
+
+async function showRoutePicker(input: PrepareCommandInput): Promise<boolean> {
+  const user = await input.appStateStore.getUser(input.actorId);
+  const authToken = user?.rwgps.accessToken ?? user?.rwgps.apiKey ?? process.env.RWGPS_AUTH_TOKEN;
+
+  if (!authToken) {
+    await respond(input, 'No RWGPS account linked. Run /link first, then retry /prepare.');
+    return true;
+  }
+
+  try {
+    const fetchRoutes = input.fetchRoutes ?? fetchRwgpsUserRoutes;
+    const routes = await fetchRoutes(authToken);
+    if (routes.length === 0) {
+      await respond(input, 'No routes found in your RWGPS account.');
+      return true;
+    }
+
+    // Filter out routes already prepared
+    const preparedRouteIds = new Set(
+      (user?.rides ?? [])
+        .filter((r) => r.status === 'active' && r.context)
+        .map((r) => {
+          const match = /(\d+)/.exec(r.rideName);
+          return match ? Number(match[1]) : undefined;
+        })
+        .filter((id): id is number => id !== undefined),
+    );
+
+    const unpreparedRoutes = routes.filter((r) => !preparedRouteIds.has(r.id));
+    if (unpreparedRoutes.length === 0) {
+      await respond(input, 'All your recent routes are already prepared. Use /ride to activate one, or /clear to remove a prepared ride.');
+      return true;
+    }
+
+    const replyMarkup: TelegramInlineKeyboardMarkup = {
+      inline_keyboard: unpreparedRoutes.map((r) => [
+        { text: `🚴 ${r.name}`, callback_data: `route:${r.id}` },
+      ]),
+    };
+
+    await input.sendMessage(input.botToken, {
+      chatId: input.chatId,
+      text: '📍 Pick a route to prepare:',
+      replyMarkup,
+    });
+    return true;
+  } catch (error) {
+    input.logger?.error('telegram.prepare.route_picker_failed', error, {
+      actorId: input.actorId,
+    });
+    await respond(input, 'Could not fetch your routes from RWGPS. Try /prepare <route-id> --start <ISO> --pace <kmh> instead.');
     return true;
   }
 }

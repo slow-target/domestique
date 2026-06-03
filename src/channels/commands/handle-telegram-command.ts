@@ -4,9 +4,13 @@ import type { ActiveRideSession } from '../ride-session.js';
 import type { StartRwgpsLinkInput } from '../rwgps-auth.js';
 import type { TelegramBotIdentity, sendTelegramMessage } from '../telegram.js';
 import { handleAboutCommand } from './about-command.js';
+import { handleClearCommand } from './clear-command.js';
+import { handleEditCommand } from './edit-command.js';
+import { handleInteractiveCommands } from './interactive-commands.js';
 import { handleInteractivePrepare } from './interactive-prepare.js';
 import { handleLinkCommand } from './link-command.js';
 import { handlePrepareCommand, type PrepareRwgpsInput, type PrepareRwgpsResult } from './prepare-command.js';
+import { handleRidesCommand } from './rides-command.js';
 
 export interface HandleTelegramCommandInput {
   text: string;
@@ -42,6 +46,23 @@ export async function handleTelegramCommand(input: HandleTelegramCommandInput): 
     return true;
   }
 
+  // Handle interactive callbacks for /ride, /clear, /edit
+  if (
+    await handleInteractiveCommands({
+      text: input.text,
+      actorId: input.actorId,
+      chatId: input.chatId,
+      timestampIso: input.timestampIso,
+      botToken: input.botToken,
+      appStateStore: input.appStateStore,
+      sendMessage: input.sendMessage,
+      prepareFromRwgps: input.prepareFromRwgps,
+      logger: input.logger,
+    })
+  ) {
+    return true;
+  }
+
   if (
     await handlePrepareCommand({
       text: input.text,
@@ -53,6 +74,51 @@ export async function handleTelegramCommand(input: HandleTelegramCommandInput): 
       sendMessage: input.sendMessage,
       logger: input.logger,
       prepareFromRwgps: input.prepareFromRwgps,
+    })
+  ) {
+    return true;
+  }
+
+  if (
+    await handleRidesCommand({
+      text: input.text,
+      actorId: input.actorId,
+      chatId: input.chatId,
+      timestampIso: input.timestampIso,
+      botToken: input.botToken,
+      appStateStore: input.appStateStore,
+      sendMessage: input.sendMessage,
+      logger: input.logger,
+    })
+  ) {
+    return true;
+  }
+
+  if (
+    await handleClearCommand({
+      text: input.text,
+      actorId: input.actorId,
+      chatId: input.chatId,
+      timestampIso: input.timestampIso,
+      botToken: input.botToken,
+      appStateStore: input.appStateStore,
+      sendMessage: input.sendMessage,
+      logger: input.logger,
+    })
+  ) {
+    return true;
+  }
+
+  if (
+    await handleEditCommand({
+      text: input.text,
+      actorId: input.actorId,
+      chatId: input.chatId,
+      timestampIso: input.timestampIso,
+      botToken: input.botToken,
+      appStateStore: input.appStateStore,
+      sendMessage: input.sendMessage,
+      logger: input.logger,
     })
   ) {
     return true;
