@@ -544,6 +544,25 @@
 
           <article class="stage">
             <div class="stage-head">
+              <h3>Stage 8.7<br />Voice Replies (TTS)</h3>
+              <span class="badge">Channel</span>
+            </div>
+            <p class="goal">Goal: let the rider hear agent responses as voice notes without looking at the screen.</p>
+            <ul>
+              <li><strong>TTS module:</strong> call OpenAI <code>POST /v1/audio/speech</code> with model <code>tts-1</code>, voice <code>onyx</code>, response format <code>opus</code>. Returns OGG/Opus buffer.</li>
+              <li><strong>Telegram sendVoice:</strong> multipart POST to <code>/sendVoice</code> with OGG/Opus audio body, delivering a playable voice bubble to the rider.</li>
+              <li><strong>Reply mode preference:</strong> add <code>replyMode</code> (<code>text</code> | <code>voice</code> | <code>both</code>) to <code>UserPreferenceDocument</code>.</li>
+              <li><strong>Utterance-based capture:</strong> detect phrases like &ldquo;reply with voice&rdquo;, &ldquo;use audio&rdquo;, &ldquo;text only&rdquo; via the existing preference detection pipeline and persist <code>replyMode</code>.</li>
+              <li><strong>Explicit command:</strong> <code>/voice on|off|both</code> for direct toggle.</li>
+              <li><strong>Ride-session default:</strong> when an active ride is running, default to <code>voice</code> unless the user has explicitly set a different <code>replyMode</code>.</li>
+              <li><strong>Webhook integration:</strong> after agent answer, branch on <code>replyMode</code>: <code>voice</code> &rarr; TTS + sendVoice; <code>both</code> &rarr; sendMessage + sendVoice; <code>text</code> &rarr; current behaviour.</li>
+              <li><strong>Cost:</strong> ~$0.015 per 1K characters via OpenAI <code>tts-1</code>; typical 200-char response ~$0.003.</li>
+            </ul>
+            <div class="testable"><strong>Testable:</strong> send a question during an active ride and receive a playable Telegram voice note with the spoken answer.</div>
+          </article>
+
+          <article class="stage">
+            <div class="stage-head">
               <h3>Stage 9<br />Weather &amp; Web Search</h3>
               <span class="badge">Tooling</span>
             </div>

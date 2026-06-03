@@ -4,7 +4,7 @@ AI-powered real-time riding companion for long-distance cycling.
 
 Given any route (RWGPS or GPX), a pace target, and a start time — Domestique rides with you, answering questions about your pace, nearby services, and timing via voice or text.
 
-See [docs/architecture.md](docs/architecture.md) for system design and [docs/implementation-plan.html](docs/implementation-plan.html) for the staged build plan.
+See [docs/architecture.html](docs/architecture.html) for system design and [docs/implementation-plan.html](docs/implementation-plan.html) for the staged build plan.
 
 ## Quick Start
 

@@ -554,6 +554,29 @@
 
       <section class="section two-up">
         <article class="panel">
+          <h2>Voice replies (TTS)</h2>
+          <p class="lede">During a ride, agent responses are delivered as Telegram voice notes so the rider can listen without looking at the screen.</p>
+          <ul>
+            <li>Agent text is sent to OpenAI <code>POST /v1/audio/speech</code> (model <code>tts-1</code>, voice <code>onyx</code>, format <code>opus</code>) and the resulting OGG/Opus buffer is uploaded to Telegram via <code>sendVoice</code>.</li>
+            <li>A <code>replyMode</code> user preference (<code>text</code> | <code>voice</code> | <code>both</code>) controls delivery format. During an active ride, the default is <code>voice</code>; outside rides, <code>text</code>.</li>
+            <li>Preference is captured from natural utterances ("reply with voice", "text only") via the same detection pipeline as <code>responseStyle</code> and <code>instructionNotes</code>, or set explicitly with <code>/voice on|off|both</code>.</li>
+            <li>Cost: ~$0.015 per 1K characters; a typical 200-char response costs ~$0.003.</li>
+          </ul>
+        </article>
+
+        <article class="panel">
+          <h2>Channel strategy</h2>
+          <p class="lede">Telegram is the primary rider channel; the agent logic is channel-agnostic.</p>
+          <ul>
+            <li>Telegram: live location streaming, voice message transcription (server-side STT), rich bot API, works on Android.</li>
+            <li>REST API (<code>POST /ask</code>): thin integration path for tests and future clients.</li>
+            <li>Future channels (WhatsApp, Discord, PWA) are adapters that call the same agent — no new copies of runtime logic.</li>
+          </ul>
+        </article>
+      </section>
+
+      <section class="section two-up">
+        <article class="panel">
           <h2>Ride data model</h2>
           <p class="lede">The context bundle is the contract between prep and the runtime.</p>
           <pre class="code-block">meta: { name, target_pace_kmh, start_time, total_distance_km, total_elevation_m }

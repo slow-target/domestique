@@ -51,8 +51,8 @@ domestique/
 │   └── .gitkeep
 │
 └── docs/                        # Architecture, plans, decisions
-    ├── architecture.md
-    └── implementation-plan.md
+    ├── architecture.html
+    └── implementation-plan.html
 ```
 
 ## Tech Stack
