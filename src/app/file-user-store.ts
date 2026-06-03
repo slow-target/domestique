@@ -159,6 +159,32 @@ export class FileAppStateStore implements AppStateStore {
     await this.writeState(state);
   }
 
+  public async saveRideContext(userId: string, rideName: string, context: Record<string, unknown>, nowIso = new Date().toISOString()): Promise<void> {
+    const state = await this.readState();
+    const user = state.users[userId]
+      ? this.toRuntimeUser(state.users[userId])
+      : createEmptyUserDocument(userId, nowIso);
+    const existing = user.rides.find((r) => r.rideName === rideName);
+    if (existing) {
+      existing.context = context;
+      existing.updatedAtIso = nowIso;
+    } else {
+      user.rides = [{ rideName, status: 'active', createdAtIso: nowIso, updatedAtIso: nowIso, context }, ...user.rides];
+    }
+    user.updatedAtIso = nowIso;
+    state.users[userId] = this.toPersistedUser(user);
+    await this.writeState(state);
+  }
+
+  public async getRideContext(userId: string, rideName: string): Promise<Record<string, unknown> | undefined> {
+    const state = await this.readState();
+    const persisted = state.users[userId];
+    if (!persisted) return undefined;
+    const user = this.toRuntimeUser(persisted);
+    const ride = user.rides.find((r) => r.rideName === rideName);
+    return ride?.context;
+  }
+
   private async readState(): Promise<AppStateFileFormat> {
     try {
       const raw = await readFile(this.filePath, 'utf8');

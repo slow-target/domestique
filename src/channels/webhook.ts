@@ -17,7 +17,7 @@ import {
 } from './telegram.js';
 import { handleTelegramCommand } from './commands/handle-telegram-command.js';
 import { type StartRwgpsLinkInput } from './rwgps-auth.js';
-import { type PrepareRwgpsInput, type PrepareRwgpsResult } from './commands/prepare-command.js';
+import { type PrepareRwgpsInput, type PrepareRwgpsResult, defaultPrepareFromRwgps } from './commands/prepare-command.js';
 import type { AskRideQuestionInput } from './types.js';
 
 export interface TelegramWebhookDependencies {
@@ -136,7 +136,7 @@ export async function handleTelegramWebhook(
       logger,
       getBotIdentity: deps.getBotIdentity,
       startRwgpsLink: deps.startRwgpsLink,
-      prepareFromRwgps: deps.prepareFromRwgps,
+      prepareFromRwgps: deps.prepareFromRwgps ?? defaultPrepareFromRwgps,
     })) {
       return;
     }

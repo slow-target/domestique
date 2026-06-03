@@ -12,12 +12,17 @@ export interface FavoriteLocationDocument {
   notes?: string;
 }
 
+export interface RideContextDocument {
+  [key: string]: unknown;
+}
+
 export interface RideDocument {
   rideName: string;
   status: 'active' | 'completed' | 'archived';
   createdAtIso: string;
   updatedAtIso: string;
   activeUntilIso?: string;
+  context?: RideContextDocument;
 }
 
 export interface ConversationEntryDocument {
@@ -74,6 +79,8 @@ export interface AppStateStore {
   upsertFavoriteLocation(userId: string, location: FavoriteLocationDocument, nowIso?: string): MaybePromise<void>;
   setActiveRide(userId: string, ride: RideDocument, nowIso?: string): MaybePromise<void>;
   clearActiveRide(userId: string, rideName: string, nowIso?: string): MaybePromise<void>;
+  saveRideContext(userId: string, rideName: string, context: RideContextDocument, nowIso?: string): MaybePromise<void>;
+  getRideContext(userId: string, rideName: string): MaybePromise<RideContextDocument | undefined>;
 }
 
 export class InMemoryAppStateStore implements AppStateStore {
@@ -166,6 +173,24 @@ export class InMemoryAppStateStore implements AppStateStore {
     const user = this.getOrCreateUser(userId, nowIso);
     user.rides = user.rides.map((ride) => (ride.rideName === rideName ? { ...ride, status: 'archived', updatedAtIso: nowIso } : ride));
     user.updatedAtIso = nowIso;
+  }
+
+  public saveRideContext(userId: string, rideName: string, context: RideContextDocument, nowIso = new Date().toISOString()): void {
+    const user = this.getOrCreateUser(userId, nowIso);
+    const existing = user.rides.find((r) => r.rideName === rideName);
+    if (existing) {
+      existing.context = context;
+      existing.updatedAtIso = nowIso;
+    } else {
+      user.rides = [{ rideName, status: 'active', createdAtIso: nowIso, updatedAtIso: nowIso, context }, ...user.rides];
+    }
+    user.updatedAtIso = nowIso;
+  }
+
+  public getRideContext(userId: string, rideName: string): RideContextDocument | undefined {
+    const user = this.users.get(userId);
+    const ride = user?.rides.find((r) => r.rideName === rideName);
+    return ride?.context;
   }
 }
 

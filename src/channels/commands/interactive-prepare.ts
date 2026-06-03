@@ -204,6 +204,7 @@ async function handleTimeSelected(input: InteractivePrepareInput): Promise<boole
       startIso,
       rideName: `route-${routeId}`,
       authToken,
+      appStateStore: input.appStateStore,
     });
 
     await input.sendMessage(input.botToken, {

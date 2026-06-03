@@ -140,6 +140,25 @@ export class DynamoDbAppStateStore implements AppStateStore {
     await this.saveUser(user);
   }
 
+  public async saveRideContext(userId: string, rideName: string, context: Record<string, unknown>, nowIso = new Date().toISOString()): Promise<void> {
+    const user = await this.getOrCreateUser(userId, nowIso);
+    const existing = user.rides.find((r) => r.rideName === rideName);
+    if (existing) {
+      existing.context = context;
+      existing.updatedAtIso = nowIso;
+    } else {
+      user.rides = [{ rideName, status: 'active', createdAtIso: nowIso, updatedAtIso: nowIso, context }, ...user.rides];
+    }
+    user.updatedAtIso = nowIso;
+    await this.saveUser(user);
+  }
+
+  public async getRideContext(userId: string, rideName: string): Promise<Record<string, unknown> | undefined> {
+    const user = await this.getUser(userId);
+    const ride = user?.rides.find((r) => r.rideName === rideName);
+    return ride?.context;
+  }
+
   private keyFor(userId: string): { userId: string } {
     return { userId };
   }

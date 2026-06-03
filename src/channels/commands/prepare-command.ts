@@ -7,6 +7,7 @@ import { calcSchedule } from '../../prep/calc-schedule.js';
 import { ingestRwgps, parseRwgpsUrl } from '../../prep/ingest-rwgps.js';
 import { simplifyRoute } from '../../prep/simplify-route.js';
 import type { sendTelegramMessage } from '../telegram.js';
+import type { RideContext } from '../../prep/types.js';
 
 interface PrepareArgs {
   sourceToken?: string;
@@ -22,11 +23,11 @@ export interface PrepareRwgpsInput {
   startIso: string;
   rideName: string;
   authToken: string;
+  appStateStore?: AppStateStore;
 }
 
 export interface PrepareRwgpsResult {
   rideName: string;
-  filePath: string;
   totalDistanceKm: number;
   finishIso: string;
 }
@@ -114,6 +115,7 @@ export async function handlePrepareCommand(input: PrepareCommandInput): Promise<
       startIso: parsedStart.toISOString(),
       rideName,
       authToken,
+      appStateStore: input.appStateStore,
     });
 
     await respond(
@@ -122,7 +124,6 @@ export async function handlePrepareCommand(input: PrepareCommandInput): Promise<
         `Prepared ride context: ${result.rideName}`,
         `Distance: ${result.totalDistanceKm.toFixed(1)} km`,
         `Expected finish: ${result.finishIso}`,
-        `Stored at: ${result.filePath}`,
         '',
         `Next: /ride ${result.rideName} --start ${parsedStart.toISOString()} --pace ${args.paceKmh}`,
       ].join('\n'),
@@ -217,29 +218,37 @@ function normalizeLeadingTelegramChars(text: string): string {
   return text.replace(/^(?:\s|\u200B|\u200C|\u200D|\u2060|\uFEFF)+/, '');
 }
 
-async function defaultPrepareFromRwgps(input: PrepareRwgpsInput): Promise<PrepareRwgpsResult> {
+export async function defaultPrepareFromRwgps(input: PrepareRwgpsInput): Promise<PrepareRwgpsResult> {
   const rawPoints = await ingestRwgps(input.routeId, input.authToken);
   const route = simplifyRoute(rawPoints, 0.02);
   const schedule = calcSchedule(route, input.paceKmh, input.startIso);
 
   const rwgpsUrl = `https://ridewithgps.com/routes/${input.routeId}`;
-  const context = buildContext({
+  const context: RideContext = buildContext({
     name: input.rideName,
     rwgpsUrl,
     route,
     schedule,
   });
 
-  const ridesRoot = resolve(getRidesRootDir());
-  const outputDir = resolve(ridesRoot, input.rideName);
-  const outputFile = resolve(outputDir, 'context.json');
-
-  await mkdir(outputDir, { recursive: true });
-  await writeFile(outputFile, JSON.stringify(context, null, 2));
+  // Save to app state store (DynamoDB) if available
+  if (input.appStateStore) {
+    await input.appStateStore.saveRideContext(
+      input.actorId,
+      input.rideName,
+      context as unknown as Record<string, unknown>,
+    );
+  } else {
+    // Fallback to filesystem for local dev / CLI
+    const ridesRoot = resolve(getRidesRootDir());
+    const outputDir = resolve(ridesRoot, input.rideName);
+    const outputFile = resolve(outputDir, 'context.json');
+    await mkdir(outputDir, { recursive: true });
+    await writeFile(outputFile, JSON.stringify(context, null, 2));
+  }
 
   return {
     rideName: input.rideName,
-    filePath: outputFile,
     totalDistanceKm: schedule.total_distance_km,
     finishIso: schedule.finish_time,
   };

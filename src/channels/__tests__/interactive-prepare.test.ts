@@ -73,7 +73,7 @@ describe('interactive-prepare', () => {
       sendMessage: async (_token, request) => { sent.push(request); },
       prepareFromRwgps: async (input) => {
         prepared.push({ routeId: input.routeId, paceKmh: input.paceKmh, startIso: input.startIso });
-        return { rideName: 'route-12345', filePath: '/rides/route-12345/context.json', totalDistanceKm: 150, finishIso: '2026-06-05T14:30:00Z' };
+        return { rideName: 'route-12345', totalDistanceKm: 150, finishIso: '2026-06-05T14:30:00Z' };
       },
     });
 

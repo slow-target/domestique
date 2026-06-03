@@ -1,15 +1,28 @@
 import { readFile } from 'node:fs/promises';
 import { resolve } from 'node:path';
 import type { RideContext } from '../prep/types.js';
+import type { AppStateStore } from '../app/user-store.js';
 
 export interface LoadRideContextOptions {
   ridesDir?: string;
+  appStateStore?: AppStateStore;
+  userId?: string;
 }
 
 export async function loadRideContext(
   rideName: string,
   options: LoadRideContextOptions = {},
 ): Promise<RideContext> {
+  // Try loading from app state store (DynamoDB) first
+  if (options.appStateStore && options.userId) {
+    const stored = await options.appStateStore.getRideContext(options.userId, rideName);
+    if (stored) {
+      assertRideContext(stored, `store:${rideName}`);
+      return stored;
+    }
+  }
+
+  // Fallback to filesystem
   const ridesDir = options.ridesDir ?? process.env.DOMESTIQUE_RIDES_DIR ?? 'rides';
   const filePath = resolve(ridesDir, rideName, 'context.json');
 

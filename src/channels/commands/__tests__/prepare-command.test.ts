@@ -57,7 +57,6 @@ describe('handlePrepareCommand', () => {
       appStateStore: store,
       prepareFromRwgps: async (input) => ({
         rideName: input.rideName,
-        filePath: 'rides/exmoor-flat/context.json',
         totalDistanceKm: 200,
         finishIso: '2026-06-05T18:07:00.000Z',
       }),
