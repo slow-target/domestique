@@ -1,22 +1,14 @@
 [
   {
-    "command": "link",
-    "description": "Link your RWGPS account"
-  },
-  {
-    "command": "prepare",
-    "description": "Prepare a ride context from an RWGPS route"
-  },
-  {
-    "command": "about",
-    "description": "Show app status, bot identity, and active ride context"
-  },
-  {
     "command": "ride",
     "description": "Set, inspect, or clear active ride context"
   },
   {
-    "command": "list",
-    "description": "List recent routes for this chat"
+    "command": "voice",
+    "description": "Toggle voice replies (on/off/both)"
+  },
+  {
+    "command": "about",
+    "description": "Show app status, bot identity, and active ride context"
   }
 ]
