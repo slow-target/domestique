@@ -3,6 +3,7 @@ import {
   type HttpRouterDependencies,
   type HttpRouterResponse,
 } from './http-router.js';
+import { askAgent } from '../agent/agent.js';
 
 export interface ApiGatewayHttpEvent {
   rawPath?: string;
@@ -78,6 +79,12 @@ export function createLambdaHttpHandlerFromEnv(
     botToken,
     webhookSecret,
     sessionSecret,
+    askReadOnlyQuestion: async (input) => {
+      const response = await askAgent(input.text, {
+        systemPrompt: 'You are Spoke, a cycling companion bot. Answer the user\'s question helpfully and concisely. You have no active ride context, so give general cycling advice.',
+      });
+      return response.text;
+    },
     ...overrides,
   });
 }

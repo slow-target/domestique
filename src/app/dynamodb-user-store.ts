@@ -176,6 +176,8 @@ export class DynamoDbAppStateStore implements AppStateStore {
       userId: readString(item.userId, 'unknown-user'),
       createdAtIso: readString(item.createdAtIso, new Date().toISOString()),
       updatedAtIso: readString(item.updatedAtIso, new Date().toISOString()),
+      activeRideName: typeof item.activeRideName === 'string' ? item.activeRideName : undefined,
+      activeRideExpiresAtIso: typeof item.activeRideExpiresAtIso === 'string' ? item.activeRideExpiresAtIso : undefined,
       telegramChatIds: readStringArray(item.telegramChatIds),
       rwgps: fromPersistedRwgpsSecrets(readObject(item.rwgps), this.secretContext),
       preferences: readObject(item.preferences, { instructionNotes: [] }),
