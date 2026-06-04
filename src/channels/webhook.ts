@@ -125,6 +125,10 @@ export async function handleTelegramWebhook(
     const tts = deps.tts ?? getDefaultTts();
     const sendVoice = deps.sendVoice ?? sendTelegramVoice;
 
+    // Resolve position: prefer message-attached location, fall back to persisted last known
+    const resolvedLat = normalized.lat ?? user.lastKnownLocation?.lat;
+    const resolvedLon = normalized.lon ?? user.lastKnownLocation?.lon;
+
     if (!rideName && isRideUpdateIntent(text)) {
       logger.info('telegram.update.rejected_no_ride', { actorId, chatId: normalized.chatId });
       await sendMessage(deps.botToken, {
@@ -140,8 +144,8 @@ export async function handleTelegramWebhook(
         const answer = await readOnly({
           userId: actorId,
           text,
-          lat: normalized.lat,
-          lon: normalized.lon,
+          lat: resolvedLat,
+          lon: resolvedLon,
           nowIso: normalized.timestampIso,
         });
         await appStateStore.recordUtterance({
@@ -173,12 +177,12 @@ export async function handleTelegramWebhook(
       return;
     }
 
-    if (!Number.isFinite(normalized.lat) || !Number.isFinite(normalized.lon)) {
+    if (!Number.isFinite(resolvedLat) || !Number.isFinite(resolvedLon)) {
       logger.info('telegram.update.no_location', { actorId, chatId: normalized.chatId, rideName });
     }
 
-    const lat = normalized.lat;
-    const lon = normalized.lon;
+    const lat = resolvedLat;
+    const lon = resolvedLon;
 
     const ask = deps.askRideQuestion ?? ((input: AskRideQuestionInput) => defaultAsk(input, appStateStore));
     const answer = await ask({
