@@ -157,11 +157,12 @@
       "Sid": "BootstrapLambdaFunctions",
       "Effect": "Allow",
       "Action": [
-        "lambda:CreateFunction"
+        "lambda:CreateFunction",
+        "lambda:GetFunctionConfiguration"
       ],
       "Resource": [
-        "arn:aws:lambda:eu-west-2:563013134599:function:domestique-dev",
-        "arn:aws:lambda:eu-west-2:563013134599:function:domestique-prod"
+        "arn:aws:lambda:eu-west-2:563013134599:function:domestique",
+        "arn:aws:lambda:eu-west-2:563013134599:function:domestique-*"
       ]
     },
     {
