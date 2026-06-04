@@ -1,5 +1,40 @@
 # Changelog
 
+## [0.5.0](https://github.com/slowtarget/domestique/compare/domestique-v0.4.0...domestique-v0.5.0) (2026-06-04)
+
+
+### Features
+
+* **about:** surface voice mode and last known location ([39659c5](https://github.com/slowtarget/domestique/commit/39659c50e7f6f6cb8b49ea66241149f644627d98))
+* **auth:** gate /ask and /rwgps/link/start behind Bearer session token ([afce6c3](https://github.com/slowtarget/domestique/commit/afce6c38c8eda998d1678066041d82b66c2ed91a))
+* **auth:** validate Telegram webhook source IPs against CIDR allowlist ([bf51526](https://github.com/slowtarget/domestique/commit/bf51526095bcf7572d8c901e5aea644dbba86b73))
+* **chat:** answer questions without location, show route info on activation ([bfd47e0](https://github.com/slowtarget/domestique/commit/bfd47e062b6b1baac03a179a70aa445cd286c5fe))
+* persist ride context to DynamoDB via AppStateStore ([75e8426](https://github.com/slowtarget/domestique/commit/75e84267fb862607e85f11b8e1c561165b242aa1))
+* **rwgps:** use Bearer auth for API calls and persist user profile ([8369567](https://github.com/slowtarget/domestique/commit/83695678147fcbc81dacab1a7d9f49c7f9540541))
+* **security:** add AWS WAF script with rate limiting and managed rule sets ([fb885c1](https://github.com/slowtarget/domestique/commit/fb885c1eb6947e9cc8f4615b92f93c221d933b6a))
+* **security:** telegram webhook secret verification and rate limiting ([9c271c6](https://github.com/slowtarget/domestique/commit/9c271c60c5af68172a742385e094fbf53658828f))
+* **telegram:** add /voice command and TTS voice replies ([c3021d3](https://github.com/slowtarget/domestique/commit/c3021d3e09bdde6ba6bae3582351a6f0d7401e99))
+* **telegram:** interactive /ride, /clear, /edit commands with inline keyboards ([15e183f](https://github.com/slowtarget/domestique/commit/15e183f4d223b754e2e9799e07336c81cd958f9b))
+* **telegram:** interactive ride preparation flow with inline keyboards ([c213648](https://github.com/slowtarget/domestique/commit/c2136483cb0d039a1c79fa6dc5ea6483e2c97f91))
+
+
+### Bug Fixes
+
+* /ride loads context from DynamoDB, /about shows prepared rides ([56236fd](https://github.com/slowtarget/domestique/commit/56236fdb78d3f3b339b97f55f785e3b7f2a76cb5))
+* **about:** read active ride from store instead of relying on passed param ([5b81e50](https://github.com/slowtarget/domestique/commit/5b81e50c03fe44ac0311f723c58874c350b995d7))
+* **agent:** load ride context from DynamoDB, not just filesystem ([284d256](https://github.com/slowtarget/domestique/commit/284d2564227d8b30073ed950274fb0fa15216b2a))
+* always send link confirmation and harden telegram command parsing ([fbebae0](https://github.com/slowtarget/domestique/commit/fbebae0d3e817e64d67a645452044dcabe36110b))
+* **iam:** add GetFunctionConfiguration to bootstrap policy and widen resource scope ([321974f](https://github.com/slowtarget/domestique/commit/321974f0bc1278c4ed9e29ab1d195127a0ab7db3))
+* resolve CI lint failure in rwgps callback test ([471218d](https://github.com/slowtarget/domestique/commit/471218db0813a940efca36b8d14b50f319cd8023))
+* **rwgps:** make profile fetch fatal during OAuth link ([3a401e3](https://github.com/slowtarget/domestique/commit/3a401e3e7d9d9d2d1df3bf8a8dc5323cf99626e9))
+* share appStateStore instance through oauth callback flow ([a1542e1](https://github.com/slowtarget/domestique/commit/a1542e1b6c360cbf84291552a83139ae878b60f9))
+* **state:** persist activeRideName across DynamoDB reads and wire read-only agent ([183d202](https://github.com/slowtarget/domestique/commit/183d202c0f190959f61c1f7ad0bc24210419bf7d))
+* surface rwgps verification failure in callback message ([3949935](https://github.com/slowtarget/domestique/commit/3949935e84b9a6591a01e90032438e8b71ebde9b))
+* **telegram:** suppress replies to live location updates ([15f55fc](https://github.com/slowtarget/domestique/commit/15f55fc5b8c83aa9e745889a5523adf89d08b336))
+* **types:** correct inline keyboard type assertions in tests ([6238975](https://github.com/slowtarget/domestique/commit/6238975f76282d75eda5def7abfd12a78cb5d361))
+* **webhook:** expire lastKnownLocation after 5 minutes ([f8f8a09](https://github.com/slowtarget/domestique/commit/f8f8a09feb5e51db809f7a86a485a037175f4219))
+* **webhook:** fall back to lastKnownLocation when text message has no position ([eaec1c3](https://github.com/slowtarget/domestique/commit/eaec1c3c9ad4b4a4fa4b49ffe78f5d4b1f56fb5c))
+
 ## [0.4.0](https://github.com/slowtarget/domestique/compare/domestique-v0.3.0...domestique-v0.4.0) (2026-06-02)
 
 
