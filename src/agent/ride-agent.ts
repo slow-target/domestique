@@ -1,5 +1,6 @@
 import type { RideContext } from '../prep/types.js';
 import type { Coord } from '../spatial/types.js';
+import type { AppStateStore } from '../app/user-store.js';
 import { askAgent } from './agent.js';
 import { loadRideContext } from './context-store.js';
 import { buildSystemPrompt } from './system-prompt.js';
@@ -25,6 +26,7 @@ export interface RideLookupQuestion {
   nowIso?: string;
   ridesDir?: string;
   env?: NodeJS.ProcessEnv;
+  appStateStore?: AppStateStore;
 }
 
 export async function answerRideQuestion(question: RideQuestion): Promise<AgentResponse> {
@@ -68,6 +70,8 @@ export async function answerRideQuestionForRideWithLiveTools(
 ): Promise<AgentResponse> {
   const context = await loadRideContext(question.rideName, {
     ridesDir: question.ridesDir,
+    appStateStore: question.appStateStore,
+    userId: question.userId,
   });
 
   return answerRideQuestionWithLiveTools({
@@ -80,10 +84,12 @@ export async function answerRideQuestionForRideWithLiveTools(
 }
 
 export async function answerRideQuestionWithoutPosition(
-  question: { userId?: string; rideName: string; text: string; nowIso?: string; ridesDir?: string; env?: NodeJS.ProcessEnv },
+  question: { userId?: string; rideName: string; text: string; nowIso?: string; ridesDir?: string; env?: NodeJS.ProcessEnv; appStateStore?: AppStateStore },
 ): Promise<AgentResponse> {
   const context = await loadRideContext(question.rideName, {
     ridesDir: question.ridesDir,
+    appStateStore: question.appStateStore,
+    userId: question.userId,
   });
 
   const prompt = `${buildSystemPrompt(context)}\n\nThe rider has not shared their location yet. Answer their question using the route context (schedule, cues, controls) but note you cannot provide position-specific info like pace check or nearby services without a location. Suggest they share their live location for more precise guidance.`;

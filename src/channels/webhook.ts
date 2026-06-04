@@ -180,7 +180,7 @@ export async function handleTelegramWebhook(
     const lat = normalized.lat;
     const lon = normalized.lon;
 
-    const ask = deps.askRideQuestion ?? defaultAsk;
+    const ask = deps.askRideQuestion ?? ((input: AskRideQuestionInput) => defaultAsk(input, appStateStore));
     const answer = await ask({
       userId: actorId,
       rideName,
@@ -337,7 +337,7 @@ async function handleEarlyTelegramUpdate(
   return handleTextlessUpdate(normalized, actorId, logger, sendMessage, botToken);
 }
 
-async function defaultAsk(input: AskRideQuestionInput): Promise<string> {
+async function defaultAsk(input: AskRideQuestionInput, appStateStore: AppStateStore): Promise<string> {
   const hasPosition = Number.isFinite(input.lat) && Number.isFinite(input.lon);
 
   if (hasPosition) {
@@ -350,6 +350,7 @@ async function defaultAsk(input: AskRideQuestionInput): Promise<string> {
         lon: input.lon as number,
       },
       nowIso: input.nowIso,
+      appStateStore,
     });
     return response.text;
   }
@@ -359,6 +360,7 @@ async function defaultAsk(input: AskRideQuestionInput): Promise<string> {
     rideName: input.rideName,
     text: input.text,
     nowIso: input.nowIso,
+    appStateStore,
   });
   return response.text;
 }
