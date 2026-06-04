@@ -125,9 +125,9 @@ export async function handleTelegramWebhook(
     const tts = deps.tts ?? getDefaultTts();
     const sendVoice = deps.sendVoice ?? sendTelegramVoice;
 
-    // Resolve position: prefer message-attached location, fall back to persisted last known
-    const resolvedLat = normalized.lat ?? user.lastKnownLocation?.lat;
-    const resolvedLon = normalized.lon ?? user.lastKnownLocation?.lon;
+    // Resolve position: prefer message-attached location, fall back to persisted last known (max 5 min old)
+    const resolvedLat = normalized.lat ?? getFreshStoredCoord(user.lastKnownLocation, 'lat', normalized.timestampIso);
+    const resolvedLon = normalized.lon ?? getFreshStoredCoord(user.lastKnownLocation, 'lon', normalized.timestampIso);
 
     if (!rideName && isRideUpdateIntent(text)) {
       logger.info('telegram.update.rejected_no_ride', { actorId, chatId: normalized.chatId });
@@ -276,6 +276,18 @@ async function sendReplyWithVoice(opts: {
 
 function isRideUpdateIntent(text: string): boolean {
   return /(add cue|cue|hazard|route update|recce note|note this)/i.test(text);
+}
+
+const LOCATION_MAX_AGE_MS = 5 * 60_000;
+
+function getFreshStoredCoord(
+  loc: { lat: number; lon: number; updatedAtIso: string } | undefined,
+  field: 'lat' | 'lon',
+  nowIso: string,
+): number | undefined {
+  if (!loc) return undefined;
+  const ageMs = Date.parse(nowIso) - Date.parse(loc.updatedAtIso);
+  return ageMs < LOCATION_MAX_AGE_MS ? loc[field] : undefined;
 }
 
 function getRequiredTelegramText(
