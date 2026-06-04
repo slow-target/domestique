@@ -68,22 +68,35 @@ async function buildAboutReply(
 ): Promise<string> {
   const appStatus = getAppStatus();
   const botIdentity = await getBotIdentity(botToken).catch(() => undefined);
-  const rideSummary = activeRide
-    ? [
-        `Ride context: ${activeRide.rideName}`,
-        `Ride start: ${activeRide.startIso}`,
-        `Target pace: ${activeRide.paceKmh} km/h`,
-        `Expected end: ${activeRide.expectedEndIso}`,
-        `Contingency: ${activeRide.contingencyMinutes} min`,
-        `Active until: ${activeRide.activeUntilIso}`,
-      ]
-    : [
-        `Ride context: ${formatDefaultRideContext(defaultRideName)}`,
-        'Ride status: no active ride session',
-      ];
+
+  // Read active ride from store if not passed in
+  const user = await appStateStore.getUser(actorId);
+  const resolvedActiveRideName = activeRide?.rideName ?? user?.activeRideName;
+
+  let rideSummary: string[];
+  if (activeRide) {
+    rideSummary = [
+      `Ride context: ${activeRide.rideName}`,
+      `Ride start: ${activeRide.startIso}`,
+      `Target pace: ${activeRide.paceKmh} km/h`,
+      `Expected end: ${activeRide.expectedEndIso}`,
+      `Contingency: ${activeRide.contingencyMinutes} min`,
+      `Active until: ${activeRide.activeUntilIso}`,
+    ];
+  } else if (resolvedActiveRideName) {
+    rideSummary = [
+      `Ride context: ${resolvedActiveRideName}`,
+      `Ride status: active`,
+      ...(user?.activeRideExpiresAtIso ? [`Active until: ${user.activeRideExpiresAtIso}`] : []),
+    ];
+  } else {
+    rideSummary = [
+      `Ride context: ${formatDefaultRideContext(defaultRideName)}`,
+      'Ride status: no active ride session',
+    ];
+  }
 
   // Show prepared rides from store
-  const user = await appStateStore.getUser(actorId);
   const preparedRides = (user?.rides ?? []).filter((r) => r.status === 'active' && r.context);
   const preparedSummary = preparedRides.length > 0
     ? [`Prepared rides: ${preparedRides.map((r) => r.rideName).join(', ')}`]
