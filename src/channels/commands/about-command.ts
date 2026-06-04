@@ -102,6 +102,13 @@ async function buildAboutReply(
     ? [`Prepared rides: ${preparedRides.map((r) => r.rideName).join(', ')}`]
     : ['Prepared rides: none'];
 
+  const voiceMode = user?.preferences.voiceMode ?? 'off (default)';
+  const voiceSummary = `Voice: ${voiceMode}`;
+
+  const locationSummary = user?.lastKnownLocation
+    ? `Location: ${user.lastKnownLocation.lat.toFixed(5)}, ${user.lastKnownLocation.lon.toFixed(5)} (at ${user.lastKnownLocation.updatedAtIso})`
+    : 'Location: unknown';
+
   const botSummary = botIdentity
     ? [`Bot: ${formatBotIdentity(botIdentity)}`]
     : ['Bot: unavailable'];
@@ -114,6 +121,8 @@ async function buildAboutReply(
     `Time: ${nowIso}`,
     ...botSummary,
     ...rideSummary,
+    voiceSummary,
+    locationSummary,
     ...preparedSummary,
   ].join('\n');
 }

@@ -36,12 +36,19 @@ export interface ConversationEntryDocument {
   timestampIso: string;
 }
 
+export interface LastKnownLocationDocument {
+  lat: number;
+  lon: number;
+  updatedAtIso: string;
+}
+
 export interface UserDocument {
   userId: string;
   createdAtIso: string;
   updatedAtIso: string;
   activeRideName?: string;
   activeRideExpiresAtIso?: string;
+  lastKnownLocation?: LastKnownLocationDocument;
   telegramChatIds: string[];
   rwgps: {
     apiKey?: string;
@@ -84,6 +91,7 @@ export interface AppStateStore {
   clearActiveRide(userId: string, rideName: string, nowIso?: string): MaybePromise<void>;
   saveRideContext(userId: string, rideName: string, context: RideContextDocument, nowIso?: string): MaybePromise<void>;
   getRideContext(userId: string, rideName: string): MaybePromise<RideContextDocument | undefined>;
+  updateLocation(userId: string, lat: number, lon: number, nowIso?: string): MaybePromise<void>;
 }
 
 export class InMemoryAppStateStore implements AppStateStore {
@@ -202,6 +210,12 @@ export class InMemoryAppStateStore implements AppStateStore {
     const user = this.users.get(userId);
     const ride = user?.rides.find((r) => r.rideName === rideName);
     return ride?.context;
+  }
+
+  public updateLocation(userId: string, lat: number, lon: number, nowIso = new Date().toISOString()): void {
+    const user = this.getOrCreateUser(userId, nowIso);
+    user.lastKnownLocation = { lat, lon, updatedAtIso: nowIso };
+    user.updatedAtIso = nowIso;
   }
 }
 

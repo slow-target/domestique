@@ -193,6 +193,17 @@ export class FileAppStateStore implements AppStateStore {
     return ride?.context;
   }
 
+  public async updateLocation(userId: string, lat: number, lon: number, nowIso = new Date().toISOString()): Promise<void> {
+    const state = await this.readState();
+    const user = state.users[userId]
+      ? this.toRuntimeUser(state.users[userId])
+      : createEmptyUserDocument(userId, nowIso);
+    user.lastKnownLocation = { lat, lon, updatedAtIso: nowIso };
+    user.updatedAtIso = nowIso;
+    state.users[userId] = this.toPersistedUser(user);
+    await this.writeState(state);
+  }
+
   private async readState(): Promise<AppStateFileFormat> {
     try {
       const raw = await readFile(this.filePath, 'utf8');

@@ -287,6 +287,7 @@ function getRequiredTelegramText(
 async function handleTextlessUpdate(
   normalized: NonNullable<ReturnType<typeof normalizeTelegramUpdate>>,
   actorId: string,
+  appStateStore: AppStateStore,
   logger: AppLogger,
   sendMessage: typeof sendTelegramMessage,
   botToken: string,
@@ -295,8 +296,9 @@ async function handleTextlessUpdate(
     return false;
   }
 
-  // Silent location updates (live location sharing) — just log and swallow
+  // Silent location updates (live location sharing) — persist and swallow
   if (Number.isFinite(normalized.lat) && Number.isFinite(normalized.lon)) {
+    await appStateStore.updateLocation(actorId, normalized.lat as number, normalized.lon as number, normalized.timestampIso);
     logger.info('telegram.update.location_only', { actorId, chatId: normalized.chatId });
     return true;
   }
@@ -334,7 +336,7 @@ async function handleEarlyTelegramUpdate(
     }
   }
 
-  return handleTextlessUpdate(normalized, actorId, logger, sendMessage, botToken);
+  return handleTextlessUpdate(normalized, actorId, appStateStore, logger, sendMessage, botToken);
 }
 
 async function defaultAsk(input: AskRideQuestionInput, appStateStore: AppStateStore): Promise<string> {

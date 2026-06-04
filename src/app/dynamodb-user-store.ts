@@ -167,8 +167,25 @@ export class DynamoDbAppStateStore implements AppStateStore {
     return ride?.context;
   }
 
+  public async updateLocation(userId: string, lat: number, lon: number, nowIso = new Date().toISOString()): Promise<void> {
+    const user = await this.getOrCreateUser(userId, nowIso);
+    user.lastKnownLocation = { lat, lon, updatedAtIso: nowIso };
+    user.updatedAtIso = nowIso;
+    await this.saveUser(user);
+  }
+
   private keyFor(userId: string): { userId: string } {
     return { userId };
+  }
+
+  private readLocationField(value: unknown): { lat: number; lon: number; updatedAtIso: string } | undefined {
+    if (value && typeof value === 'object' && !Array.isArray(value)) {
+      const obj = value as Record<string, unknown>;
+      if (typeof obj.lat === 'number' && typeof obj.lon === 'number' && typeof obj.updatedAtIso === 'string') {
+        return { lat: obj.lat, lon: obj.lon, updatedAtIso: obj.updatedAtIso };
+      }
+    }
+    return undefined;
   }
 
   private fromItem(item: Record<string, unknown>): UserDocument {
@@ -178,6 +195,7 @@ export class DynamoDbAppStateStore implements AppStateStore {
       updatedAtIso: readString(item.updatedAtIso, new Date().toISOString()),
       activeRideName: typeof item.activeRideName === 'string' ? item.activeRideName : undefined,
       activeRideExpiresAtIso: typeof item.activeRideExpiresAtIso === 'string' ? item.activeRideExpiresAtIso : undefined,
+      lastKnownLocation: this.readLocationField(item.lastKnownLocation),
       telegramChatIds: readStringArray(item.telegramChatIds),
       rwgps: fromPersistedRwgpsSecrets(readObject(item.rwgps), this.secretContext),
       preferences: readObject(item.preferences, { instructionNotes: [] }),
