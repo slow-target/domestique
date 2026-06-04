@@ -295,6 +295,12 @@ async function handleTextlessUpdate(
     return false;
   }
 
+  // Silent location updates (live location sharing) — just log and swallow
+  if (Number.isFinite(normalized.lat) && Number.isFinite(normalized.lon)) {
+    logger.info('telegram.update.location_only', { actorId, chatId: normalized.chatId });
+    return true;
+  }
+
   logger.info('telegram.update.no_text', { actorId, chatId: normalized.chatId });
   await sendMessage(botToken, {
     chatId: normalized.chatId,
