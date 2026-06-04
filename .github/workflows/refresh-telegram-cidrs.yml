@@ -1,0 +1,46 @@
+name: Refresh Telegram CIDRs
+
+"on":
+  schedule:
+    - cron: "0 6 * * 1" # Weekly on Monday at 06:00 UTC
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch Telegram CIDR ranges
+        run: |
+          CIDRS=$(curl -fsSL https://core.telegram.org/resources/cidr.txt | grep -v '^$' | sort)
+          if [ -z "$CIDRS" ]; then
+            echo "Failed to fetch CIDRs or empty response — keeping existing file"
+            exit 0
+          fi
+
+          echo "$CIDRS" | jq -Rsc 'split("\n") | map(select(length > 0))' > data/telegram-cidrs.json
+          echo "Fetched CIDRs:"
+          cat data/telegram-cidrs.json
+
+      - name: Check for changes
+        id: diff
+        run: |
+          if git diff --quiet data/telegram-cidrs.json 2>/dev/null; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Commit and push
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/telegram-cidrs.json
+          git commit -m "chore: refresh Telegram webhook CIDR ranges"
+          git push

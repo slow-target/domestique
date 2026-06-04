@@ -1,14 +1,16 @@
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
-import { createLambdaAuthorizer, type AuthorizerEvent } from '../lambda-authorizer.js';
+import { createLambdaAuthorizer, parseCidrs, isIpInCidrs, type AuthorizerEvent } from '../lambda-authorizer.js';
 import { mintAppSessionToken } from '../../auth/session-token.js';
 
 describe('lambda-authorizer', () => {
   const originalWebhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   const originalSessionSecret = process.env.APP_SESSION_SECRET;
+  const originalWebhookCidrs = process.env.TELEGRAM_WEBHOOK_CIDRS;
 
   beforeEach(() => {
     process.env.TELEGRAM_WEBHOOK_SECRET = 'test-secret-123';
     process.env.APP_SESSION_SECRET = 'test-session-secret-abc';
+    delete process.env.TELEGRAM_WEBHOOK_CIDRS;
   });
 
   afterEach(() => {
@@ -21,6 +23,11 @@ describe('lambda-authorizer', () => {
       delete process.env.APP_SESSION_SECRET;
     } else {
       process.env.APP_SESSION_SECRET = originalSessionSecret;
+    }
+    if (originalWebhookCidrs === undefined) {
+      delete process.env.TELEGRAM_WEBHOOK_CIDRS;
+    } else {
+      process.env.TELEGRAM_WEBHOOK_CIDRS = originalWebhookCidrs;
     }
   });
 
@@ -235,5 +242,123 @@ describe('lambda-authorizer', () => {
 
     const result = await authorizer(event);
     expect(result.isAuthorized).toBe(true);
+  });
+
+  describe('webhook IP CIDR validation', () => {
+    it('denies webhook from non-Telegram IP when CIDRs configured', async () => {
+      process.env.TELEGRAM_WEBHOOK_CIDRS = '149.154.160.0/20,91.108.4.0/22';
+      const authorizer = createLambdaAuthorizer();
+      const event: AuthorizerEvent = {
+        rawPath: '/telegram/webhook',
+        headers: { 'x-telegram-bot-api-secret-token': 'test-secret-123' },
+        requestContext: { http: { method: 'POST', sourceIp: '1.2.3.4' } },
+      };
+
+      const result = await authorizer(event);
+      expect(result.isAuthorized).toBe(false);
+    });
+
+    it('allows webhook from Telegram IP in 149.154.160.0/20', async () => {
+      process.env.TELEGRAM_WEBHOOK_CIDRS = '149.154.160.0/20,91.108.4.0/22';
+      const authorizer = createLambdaAuthorizer();
+      const event: AuthorizerEvent = {
+        rawPath: '/telegram/webhook',
+        headers: { 'x-telegram-bot-api-secret-token': 'test-secret-123' },
+        requestContext: { http: { method: 'POST', sourceIp: '149.154.167.50' } },
+      };
+
+      const result = await authorizer(event);
+      expect(result.isAuthorized).toBe(true);
+    });
+
+    it('allows webhook from Telegram IP in 91.108.4.0/22', async () => {
+      process.env.TELEGRAM_WEBHOOK_CIDRS = '149.154.160.0/20,91.108.4.0/22';
+      const authorizer = createLambdaAuthorizer();
+      const event: AuthorizerEvent = {
+        rawPath: '/telegram/domestique/webhook',
+        headers: { 'x-telegram-bot-api-secret-token': 'test-secret-123' },
+        requestContext: { http: { method: 'POST', sourceIp: '91.108.5.100' } },
+      };
+
+      const result = await authorizer(event);
+      expect(result.isAuthorized).toBe(true);
+    });
+
+    it('still validates secret even when IP is allowed', async () => {
+      process.env.TELEGRAM_WEBHOOK_CIDRS = '149.154.160.0/20';
+      const authorizer = createLambdaAuthorizer();
+      const event: AuthorizerEvent = {
+        rawPath: '/telegram/webhook',
+        headers: { 'x-telegram-bot-api-secret-token': 'wrong-secret' },
+        requestContext: { http: { method: 'POST', sourceIp: '149.154.167.50' } },
+      };
+
+      const result = await authorizer(event);
+      expect(result.isAuthorized).toBe(false);
+    });
+
+    it('skips IP check when no CIDRs configured', async () => {
+      // TELEGRAM_WEBHOOK_CIDRS not set (cleared in beforeEach)
+      const authorizer = createLambdaAuthorizer();
+      const event: AuthorizerEvent = {
+        rawPath: '/telegram/webhook',
+        headers: { 'x-telegram-bot-api-secret-token': 'test-secret-123' },
+        requestContext: { http: { method: 'POST', sourceIp: '1.2.3.4' } },
+      };
+
+      const result = await authorizer(event);
+      expect(result.isAuthorized).toBe(true);
+    });
+
+    it('denies when sourceIp is missing and CIDRs configured', async () => {
+      process.env.TELEGRAM_WEBHOOK_CIDRS = '149.154.160.0/20';
+      const authorizer = createLambdaAuthorizer();
+      const event: AuthorizerEvent = {
+        rawPath: '/telegram/webhook',
+        headers: { 'x-telegram-bot-api-secret-token': 'test-secret-123' },
+      };
+
+      const result = await authorizer(event);
+      expect(result.isAuthorized).toBe(false);
+    });
+  });
+
+  describe('parseCidrs', () => {
+    it('parses comma-separated CIDRs', () => {
+      const result = parseCidrs('149.154.160.0/20,91.108.4.0/22');
+      expect(result).toHaveLength(2);
+    });
+
+    it('returns empty array for undefined', () => {
+      expect(parseCidrs(undefined)).toEqual([]);
+    });
+
+    it('returns empty array for empty string', () => {
+      expect(parseCidrs('')).toEqual([]);
+    });
+  });
+
+  describe('isIpInCidrs', () => {
+    const cidrs = parseCidrs('149.154.160.0/20,91.108.4.0/22');
+
+    it('matches IP in first CIDR range', () => {
+      expect(isIpInCidrs('149.154.175.255', cidrs)).toBe(true);
+    });
+
+    it('matches IP at start of range', () => {
+      expect(isIpInCidrs('149.154.160.0', cidrs)).toBe(true);
+    });
+
+    it('does not match IP outside range', () => {
+      expect(isIpInCidrs('149.154.176.0', cidrs)).toBe(false);
+    });
+
+    it('matches IP in second CIDR range', () => {
+      expect(isIpInCidrs('91.108.5.200', cidrs)).toBe(true);
+    });
+
+    it('does not match unrelated IP', () => {
+      expect(isIpInCidrs('8.8.8.8', cidrs)).toBe(false);
+    });
   });
 });

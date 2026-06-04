@@ -46,20 +46,6 @@
         "iam:PutRolePolicy"
       ],
       "Resource": "arn:aws:iam::563013134599:role/lambda-cli-role"
-    },
-    {
-      "Sid": "ManageWAFWebACL",
-      "Effect": "Allow",
-      "Action": [
-        "wafv2:CreateWebACL",
-        "wafv2:UpdateWebACL",
-        "wafv2:GetWebACL",
-        "wafv2:ListWebACLs",
-        "wafv2:AssociateWebACL",
-        "wafv2:DisassociateWebACL",
-        "wafv2:GetWebACLForResource"
-      ],
-      "Resource": "*"
     }
   ]
 }

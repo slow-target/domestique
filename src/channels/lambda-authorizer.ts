@@ -18,6 +18,7 @@ export interface AuthorizerEvent {
     http?: {
       method?: string;
       path?: string;
+      sourceIp?: string;
     };
     stage?: string;
   };
@@ -41,49 +42,66 @@ const BEARER_AUTH_PATHS = new Set([
 export function createLambdaAuthorizer() {
   const webhookSecret = process.env.TELEGRAM_WEBHOOK_SECRET;
   const sessionSecret = process.env.APP_SESSION_SECRET;
+  const webhookCidrs = parseCidrs(process.env.TELEGRAM_WEBHOOK_CIDRS);
 
   return async function lambdaAuthorizer(
     event: AuthorizerEvent,
   ): Promise<AuthorizerResult> {
     const path = extractPath(event);
 
-    // Telegram webhook: validate secret token header
     if (isTelegramWebhookPath(path)) {
-      if (!webhookSecret) {
-        return { isAuthorized: false };
-      }
-      const provided = getHeader(event.headers, 'x-telegram-bot-api-secret-token');
-      if (!provided || provided !== webhookSecret) {
-        return { isAuthorized: false };
-      }
-      return { isAuthorized: true };
+      return authorizeWebhook(event, webhookSecret, webhookCidrs);
     }
-
-    // Protected API paths: validate Bearer session token
     if (isBearerAuthPath(path)) {
-      if (!sessionSecret) {
-        return { isAuthorized: false };
-      }
-      const authHeader = getHeader(event.headers, 'authorization');
-      if (!authHeader) {
-        return { isAuthorized: false };
-      }
-      const token = extractBearerToken(authHeader);
-      if (!token) {
-        return { isAuthorized: false };
-      }
-      const claims = verifyAppSessionToken(token, sessionSecret);
-      if (!claims) {
-        return { isAuthorized: false };
-      }
-      return {
-        isAuthorized: true,
-        context: { userId: claims.userId },
-      };
+      return authorizeBearer(event, sessionSecret);
     }
-
-    // Public paths (health, about, rwgps/callback): allow through
     return { isAuthorized: true };
+  };
+}
+
+function authorizeWebhook(
+  event: AuthorizerEvent,
+  webhookSecret: string | undefined,
+  cidrs: ParsedCidr[],
+): AuthorizerResult {
+  if (!webhookSecret) {
+    return { isAuthorized: false };
+  }
+  if (cidrs.length > 0) {
+    const sourceIp = event.requestContext?.http?.sourceIp;
+    if (!sourceIp || !isIpInCidrs(sourceIp, cidrs)) {
+      return { isAuthorized: false };
+    }
+  }
+  const provided = getHeader(event.headers, 'x-telegram-bot-api-secret-token');
+  if (!provided || provided !== webhookSecret) {
+    return { isAuthorized: false };
+  }
+  return { isAuthorized: true };
+}
+
+function authorizeBearer(
+  event: AuthorizerEvent,
+  sessionSecret: string | undefined,
+): AuthorizerResult {
+  if (!sessionSecret) {
+    return { isAuthorized: false };
+  }
+  const authHeader = getHeader(event.headers, 'authorization');
+  if (!authHeader) {
+    return { isAuthorized: false };
+  }
+  const token = extractBearerToken(authHeader);
+  if (!token) {
+    return { isAuthorized: false };
+  }
+  const claims = verifyAppSessionToken(token, sessionSecret);
+  if (!claims) {
+    return { isAuthorized: false };
+  }
+  return {
+    isAuthorized: true,
+    context: { userId: claims.userId },
   };
 }
 
@@ -133,6 +151,48 @@ function getHeader(
     }
   }
   return undefined;
+}
+
+// --- CIDR / IP validation ---
+
+interface ParsedCidr {
+  networkInt: number;
+  maskInt: number;
+}
+
+/**
+ * Parse a comma-separated list of CIDRs (e.g. "149.154.160.0/20,91.108.4.0/22")
+ * into numeric representations for fast matching.
+ */
+export function parseCidrs(raw: string | undefined): ParsedCidr[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0)
+    .map((cidr) => {
+      const [ip, prefixStr] = cidr.split('/');
+      const prefix = Number.parseInt(prefixStr, 10);
+      const maskInt = prefix === 0 ? 0 : (~0 << (32 - prefix)) >>> 0;
+      const networkInt = ipToInt(ip) & maskInt;
+      return { networkInt, maskInt };
+    });
+}
+
+export function isIpInCidrs(ip: string, cidrs: ParsedCidr[]): boolean {
+  const ipInt = ipToInt(ip);
+  return cidrs.some((cidr) => (ipInt & cidr.maskInt) === cidr.networkInt);
+}
+
+function ipToInt(ip: string): number {
+  const parts = ip.split('.');
+  return (
+    ((Number.parseInt(parts[0], 10) << 24) |
+      (Number.parseInt(parts[1], 10) << 16) |
+      (Number.parseInt(parts[2], 10) << 8) |
+      Number.parseInt(parts[3], 10)) >>>
+    0
+  );
 }
 
 // Lambda entrypoint
