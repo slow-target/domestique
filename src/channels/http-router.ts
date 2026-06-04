@@ -4,6 +4,7 @@ import { verifyAppSessionToken } from '../auth/session-token.js';
 import { handleAskApi, type AskApiRequest } from './api.js';
 import { handleRwgpsCallbackApi, handleRwgpsLinkStartApi } from './rwgps-api.js';
 import type { TelegramUpdate } from './telegram.js';
+import type { AskRideQuestionInput } from './types.js';
 import { handleTelegramWebhook, type TelegramWebhookDependencies } from './webhook.js';
 import { operations } from '../generated/domestique-zod.js';
 
@@ -101,21 +102,14 @@ export async function handleHttpRouter(
   }
 }
 
-async function defaultAskRideQuestion(input: {
-  userId?: string;
-  rideName: string;
-  text: string;
-  lat: number;
-  lon: number;
-  nowIso?: string;
-}): Promise<string> {
+async function defaultAskRideQuestion(input: AskRideQuestionInput): Promise<string> {
   const response = await answerRideQuestionForRideWithLiveTools({
     userId: input.userId,
     rideName: input.rideName,
     text: input.text,
     position: {
-      lat: input.lat,
-      lon: input.lon,
+      lat: input.lat as number,
+      lon: input.lon as number,
     },
     nowIso: input.nowIso,
   });

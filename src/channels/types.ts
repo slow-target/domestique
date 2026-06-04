@@ -35,7 +35,7 @@ export interface AskRideQuestionInput {
   userId?: string;
   rideName: string;
   text: string;
-  lat: number;
-  lon: number;
+  lat?: number;
+  lon?: number;
   nowIso?: string;
 }

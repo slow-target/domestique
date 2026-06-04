@@ -79,6 +79,21 @@ export async function answerRideQuestionForRideWithLiveTools(
   });
 }
 
+export async function answerRideQuestionWithoutPosition(
+  question: { userId?: string; rideName: string; text: string; nowIso?: string; ridesDir?: string; env?: NodeJS.ProcessEnv },
+): Promise<AgentResponse> {
+  const context = await loadRideContext(question.rideName, {
+    ridesDir: question.ridesDir,
+  });
+
+  const prompt = `${buildSystemPrompt(context)}\n\nThe rider has not shared their location yet. Answer their question using the route context (schedule, cues, controls) but note you cannot provide position-specific info like pace check or nearby services without a location. Suggest they share their live location for more precise guidance.`;
+
+  return askAgent(question.text, {
+    env: question.env,
+    systemPrompt: prompt,
+  });
+}
+
 export async function answerRideQuestionWithClient(
   client: LlmClient,
   question: Omit<RideQuestion, 'env'>,

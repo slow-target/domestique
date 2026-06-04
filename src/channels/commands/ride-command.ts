@@ -57,9 +57,10 @@ async function activateRideByName(input: RideCommandInput, rideName: string): Pr
     context,
   });
 
+  const startInfo = formatStartInfo(context);
   await input.sendMessage(input.botToken, {
     chatId: input.chatId,
-    text: `▶️ Ride active: ${rideName}\n\nShare your location or ask me anything about the route.`,
+    text: `▶️ Ride active: ${rideName}\n\n${startInfo}Share your live location for distance tracking and route-aware guidance, or just ask me anything about the route.`,
   });
   return true;
 }
@@ -223,4 +224,24 @@ function deriveActiveUntil(context: Record<string, unknown>, fallbackIso: string
   }
   // Fallback: 24 hours from activation
   return new Date(new Date(fallbackIso).getTime() + 24 * 60 * 60 * 1000).toISOString();
+}
+
+function formatStartInfo(context: Record<string, unknown>): string {
+  const meta = context as { meta?: { start_time?: string; distance_km?: number; start_location?: string }; route?: { points?: Array<{ lat: number; lon: number }> } };
+  const parts: string[] = [];
+
+  if (meta.meta?.start_location) {
+    parts.push(`📍 Start: ${meta.meta.start_location}`);
+  }
+  if (meta.meta?.start_time) {
+    const d = new Date(meta.meta.start_time);
+    if (!Number.isNaN(d.getTime())) {
+      parts.push(`🕐 ${formatShortDate(meta.meta.start_time)}`);
+    }
+  }
+  if (meta.meta?.distance_km) {
+    parts.push(`📏 ${meta.meta.distance_km} km`);
+  }
+
+  return parts.length > 0 ? `${parts.join(' | ')}\n\n` : '';
 }

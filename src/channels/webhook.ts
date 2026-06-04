@@ -1,4 +1,4 @@
-import { answerRideQuestionForRideWithLiveTools } from '../agent/ride-agent.js';
+import { answerRideQuestionForRideWithLiveTools, answerRideQuestionWithoutPosition } from '../agent/ride-agent.js';
 import { createConsoleLogger, type AppLogger } from '../observability/logger.js';
 import { type AppStateStore } from '../app/user-store.js';
 import { createAppStateStoreFromEnv } from '../app/file-user-store.js';
@@ -174,23 +174,11 @@ export async function handleTelegramWebhook(
     }
 
     if (!Number.isFinite(normalized.lat) || !Number.isFinite(normalized.lon)) {
-      logger.info('telegram.update.needs_location', { actorId, chatId: normalized.chatId, rideName });
-      await sendMessage(deps.botToken, {
-        chatId: normalized.chatId,
-        text: 'Please share your location so I can answer route-aware questions.',
-      });
-      return;
+      logger.info('telegram.update.no_location', { actorId, chatId: normalized.chatId, rideName });
     }
 
     const lat = normalized.lat;
     const lon = normalized.lon;
-    if (lat === undefined || lon === undefined) {
-      await sendMessage(deps.botToken, {
-        chatId: normalized.chatId,
-        text: 'Please share your location so I can answer route-aware questions.',
-      });
-      return;
-    }
 
     const ask = deps.askRideQuestion ?? defaultAsk;
     const answer = await ask({
@@ -344,16 +332,27 @@ async function handleEarlyTelegramUpdate(
 }
 
 async function defaultAsk(input: AskRideQuestionInput): Promise<string> {
-  const response = await answerRideQuestionForRideWithLiveTools({
+  const hasPosition = Number.isFinite(input.lat) && Number.isFinite(input.lon);
+
+  if (hasPosition) {
+    const response = await answerRideQuestionForRideWithLiveTools({
+      userId: input.userId,
+      rideName: input.rideName,
+      text: input.text,
+      position: {
+        lat: input.lat as number,
+        lon: input.lon as number,
+      },
+      nowIso: input.nowIso,
+    });
+    return response.text;
+  }
+
+  const response = await answerRideQuestionWithoutPosition({
     userId: input.userId,
     rideName: input.rideName,
     text: input.text,
-    position: {
-      lat: input.lat,
-      lon: input.lon,
-    },
     nowIso: input.nowIso,
   });
-
   return response.text;
 }
