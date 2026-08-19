@@ -29,6 +29,25 @@ export interface ScheduleResult {
   control_validations: ControlValidation[];
 }
 
+function normalizeStartTime(value: string): string {
+  const trimmed = value.trim();
+
+  // Accept shorthand UTC offsets often typed in shells, e.g. +0 / -0.
+  if (/[+-]0$/.test(trimmed)) {
+    return `${trimmed.slice(0, -2)}Z`;
+  }
+
+  // Accept compact numeric offsets, e.g. +0000 / -0530.
+  const compactOffsetMatch = /([+-])(\d{2})(\d{2})$/.exec(trimmed);
+  if (compactOffsetMatch) {
+    const prefix = trimmed.slice(0, -5);
+    const [, sign, hh, mm] = compactOffsetMatch;
+    return `${prefix}${sign}${hh}:${mm}`;
+  }
+
+  return trimmed;
+}
+
 /**
  * Build a flat-pace schedule from a simplified route.
  *
@@ -51,15 +70,15 @@ export function calcSchedule(
     throw new Error('Pace must be positive');
   }
 
-  const start = new Date(startTime);
-  if (isNaN(start.getTime())) {
-    throw new Error(`Invalid start time: ${startTime}`);
+  const start = new Date(normalizeStartTime(startTime));
+  if (Number.isNaN(start.getTime())) {
+    throw new TypeError(`Invalid start time: ${startTime}`);
   }
 
   const entries: ScheduleEntry[] = route.map((pt) => {
     const hoursFromStart = pt.km / paceKmh;
     const expectedTime = new Date(
-      start.getTime() + hoursFromStart * 3600_000,
+      start.getTime() + hoursFromStart * 3_600_000,
     );
     return {
       km: pt.km,
@@ -68,14 +87,14 @@ export function calcSchedule(
     };
   });
 
-  const lastPoint = route[route.length - 1] as RoutePoint;
+  const lastPoint = route.at(-1) as RoutePoint;
   const totalTimeHours = lastPoint.km / paceKmh;
-  const finishTime = new Date(start.getTime() + totalTimeHours * 3600_000);
+  const finishTime = new Date(start.getTime() + totalTimeHours * 3_600_000);
 
   const controlValidations = controls.map((control) => {
     const hoursToControl = control.km / paceKmh;
     const expectedArrival = new Date(
-      start.getTime() + hoursToControl * 3600_000,
+      start.getTime() + hoursToControl * 3_600_000,
     );
 
     let passes = true;

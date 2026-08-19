@@ -16,6 +16,51 @@ npx domestique prepare --gpx route.gpx --pace 25 --start "2026-04-19 08:00" --na
 npx domestique serve --ride club-100k
 ```
 
+## Resource Layers From RWGPS
+
+Generate OSM resource outputs (JSON/CSV/GPX/KML) for any RWGPS route:
+
+```bash
+npm run prepare:resources -- --rwgps https://ridewithgps.com/routes/49634295 --name borders-and-flatlands
+```
+
+Optional tuning:
+
+```bash
+npm run prepare:resources -- --rwgps 49634295 --name borders-and-flatlands --buffer-m 3000 --chunks 20 --throttle-seconds 1.5
+```
+
+Outputs are written under:
+
+- `rides/<name>/resources/data/route-resources.json`
+- `rides/<name>/resources/data/route-resources.csv`
+- `rides/<name>/resources/gpx/route-resources-waypoints.gpx`
+- `rides/<name>/resources/maps/resources-all.kml`
+- `rides/<name>/resources/maps/resources-food-drink.kml`
+- `rides/<name>/resources/maps/resources-rider-services.kml`
+- `rides/<name>/resources/maps/resources-bike-supplies.kml`
+
+## One-Shot Route Prep + Resources + Enrichment
+
+Run the full pipeline in one command:
+
+```bash
+npm run prepare:one-shot -- --rwgps https://ridewithgps.com/routes/49634295 --name borders-and-flatlands --pace 14 --start 2026-08-28T14:00:00Z
+```
+
+This command runs:
+
+1. `prepare` to build `rides/<name>/context.json`
+2. `prepare:resources` to build route resource outputs
+3. in-place enrichment of `context.json` with controls (from RWGPS POIs) and services (from generated resources)
+
+Optional tuning flags pass through to the resources step:
+
+- `--buffer-m`
+- `--chunks`
+- `--throttle-seconds`
+- `--tolerance` (prepare step)
+
 ## Environment Setup
 
 Copy `.env.example` to `.env` and set the active LLM provider values.

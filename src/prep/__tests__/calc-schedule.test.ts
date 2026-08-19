@@ -63,6 +63,11 @@ describe('calcSchedule', () => {
     expect(result.finish_time).toBe('2026-04-19T12:00:00.000Z');
   });
 
+  it('accepts shorthand UTC offset +0 in start time', () => {
+    const result = calcSchedule(route100, 25, '2026-04-19T08:00:00+0');
+    expect(result.entries[0]?.expected_time).toBe('2026-04-19T08:00:00.000Z');
+  });
+
   it('control passes when pace meets cutoff', () => {
     const controls: Control[] = [
       {

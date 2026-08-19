@@ -10,10 +10,13 @@ interface RwgpsTrackPoint {
   e: number; // elevation in metres
 }
 
+interface RwgpsRoutePayload {
+  track_points?: RwgpsTrackPoint[];
+}
+
 interface RwgpsRouteResponse {
-  route: {
-    track_points: RwgpsTrackPoint[];
-  };
+  route?: RwgpsRoutePayload;
+  track_points?: RwgpsTrackPoint[];
 }
 
 /**
@@ -52,7 +55,8 @@ export async function ingestRwgps(
     throw new Error(`RWGPS API error: ${firstError?.error_message ?? 'unknown error'} for route ${routeId}`);
   }
 
-  const trackPoints = data.route?.track_points;
+  const routePayload = data.route ?? data;
+  const trackPoints = routePayload.track_points;
 
   if (!trackPoints || trackPoints.length === 0) {
     throw new Error(`RWGPS route ${routeId} has no track points`);
