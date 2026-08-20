@@ -9,41 +9,74 @@ from datetime import datetime, timedelta
 import openpyxl
 
 def get_color_gradient(index, total):
-    """Generate color gradient from green (start) to red (finish)."""
+    """Generate distinct color progression from green (start) to red (finish)."""
     if total <= 1:
-        return "ff00ff00"  # Green for single control
+        return "ff00ff00", "http://maps.google.com/mapfiles/kml/paddle/grn-circle.png"
     
-    # Gradient: Green (0) → Yellow (0.5) → Red (1)
-    ratio = index / (total - 1)
+    # Create 20 distinct colors with clear progression
+    # Each control gets a unique color position
+    ratio = index / (total - 1)  # 0.0 to 1.0
     
-    if ratio < 0.5:
-        # Green to Yellow
-        t = ratio * 2  # 0 to 1 for this segment
-        r = int(255 * t)
-        g = 255
-        b = 0
+    # Use HSL-like approach: vary hue from green (120°) to red (0°)
+    # Green (120°) → Cyan (180°) → Blue (240°) → Magenta (300°) → Red (0°)
+    # But we'll use simpler RGB interpolation for distinctness
+    
+    # Improved: Green → Yellow → Orange → Red → Dark Red
+    if ratio < 0.25:
+        # Green to Cyan (0.0 - 0.25)
+        t = ratio / 0.25
+        r = int(0 + (0 * t))
+        g = int(255 - (85 * t))
+        b = int(0 + (255 * t))
+    elif ratio < 0.5:
+        # Cyan to Blue (0.25 - 0.5)
+        t = (ratio - 0.25) / 0.25
+        r = int(0 + (0 * t))
+        g = int(170 - (170 * t))
+        b = int(255 - (0 * t))
+    elif ratio < 0.75:
+        # Blue to Yellow (0.5 - 0.75)
+        t = (ratio - 0.5) / 0.25
+        r = int(0 + (255 * t))
+        g = int(85 + (170 * t))
+        b = int(255 - (255 * t))
     else:
-        # Yellow to Red
-        t = (ratio - 0.5) * 2  # 0 to 1 for this segment
+        # Yellow to Red (0.75 - 1.0)
+        t = (ratio - 0.75) / 0.25
         r = 255
-        g = int(255 * (1 - t))
+        g = int(255 - (255 * t))
         b = 0
     
     # KML format: aabbggrr (alpha, blue, green, red)
-    return f"ff{b:02x}{g:02x}{r:02x}"
-
-def get_marker_icon(control_type, control_index, total_controls):
-    """Get appropriate marker icon based on control type."""
-    icons = {
-        "start": ("http://maps.google.com/mapfiles/kml/paddle/grn-circle.png", "A"),
-        "finish": ("http://maps.google.com/mapfiles/kml/paddle/red-square.png", "B"),
-        "short": ("http://maps.google.com/mapfiles/kml/paddle/ylw-circle.png", "C"),
-        "medium": ("http://maps.google.com/mapfiles/kml/paddle/blu-circle.png", "D"),
-        "long": ("http://maps.google.com/mapfiles/kml/paddle/red-circle.png", "E"),
-    }
+    color = f"ff{b:02x}{g:02x}{r:02x}"
     
-    icon_url, icon_type = icons.get(control_type, icons["medium"])
-    return icon_url
+    # Select icon based on position
+    if ratio < 0.1:
+        icon = "http://maps.google.com/mapfiles/kml/paddle/grn-circle.png"
+    elif ratio < 0.3:
+        icon = "http://maps.google.com/mapfiles/kml/paddle/ltblu-circle.png"
+    elif ratio < 0.5:
+        icon = "http://maps.google.com/mapfiles/kml/paddle/blu-circle.png"
+    elif ratio < 0.7:
+        icon = "http://maps.google.com/mapfiles/kml/paddle/ylw-circle.png"
+    elif ratio < 0.9:
+        icon = "http://maps.google.com/mapfiles/kml/paddle/orange-circle.png"
+    else:
+        icon = "http://maps.google.com/mapfiles/kml/paddle/red-circle.png"
+    
+    return color, icon
+
+
+def get_marker_icon_for_type(control_type):
+    """Get marker icon based on control type."""
+    icons = {
+        "start": "http://maps.google.com/mapfiles/kml/paddle/grn-circle.png",
+        "finish": "http://maps.google.com/mapfiles/kml/paddle/red-square.png",
+        "short": "http://maps.google.com/mapfiles/kml/paddle/ylw-circle.png",
+        "medium": "http://maps.google.com/mapfiles/kml/paddle/blu-circle.png",
+        "long": "http://maps.google.com/mapfiles/kml/paddle/red-circle.png",
+    }
+    return icons.get(control_type, icons["medium"])
 
 # Define base styling (colors will be determined by gradient)
 STYLES = {
@@ -166,32 +199,32 @@ def build_description(control_name, cum_km, control_info=None, poi_type="control
 
 
 def create_kml(controls, ride_name):
-    """Create KML document with controls and color gradient."""
+    """Create KML document with controls, distinct colors, and visible labels."""
     kml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     kml += '<kml xmlns="http://www.opengis.net/kml/2.2">\n'
     kml += '  <Document>\n'
     kml += f'    <name>{escape_xml(ride_name)} - Controls</name>\n'
-    kml += '    <description>Route controls with gradient coloring (green→yellow→red) showing control sequence</description>\n'
+    kml += '    <description>Route controls with color progression (green→yellow→red) and cumulative distance labels</description>\n'
     
-    # Create unique styles for each control with gradient colors
+    # Create unique styles for each control with distinct colors and icons
     total = len(controls)
     for i, control in enumerate(controls):
         control_type = control.get("style_type", "medium")
-        color = get_color_gradient(i, total)
-        icon_url = get_marker_icon(control_type, i, total)
+        color, icon_url = get_color_gradient(i, total)
         
         style_id = f"control-style-{i}"
         kml += f'''    <Style id="{style_id}">
       <IconStyle>
         <color>{color}</color>
-        <scale>1.3</scale>
+        <scale>1.4</scale>
         <Icon>
           <href>{icon_url}</href>
         </Icon>
+        <hotSpot x="0.5" y="0.5" xunits="fraction" yunits="fraction"/>
       </IconStyle>
       <LabelStyle>
-        <color>{color}</color>
-        <scale>1.2</scale>
+        <color>ff000000</color>
+        <scale>1.3</scale>
       </LabelStyle>
       <BalloonStyle>
         <text>$[description]</text>
@@ -199,25 +232,28 @@ def create_kml(controls, ride_name):
     </Style>
 '''
     
-    # Add placemarks with km and name in label
+    # Add placemarks with prominent labels and proper coordinates
     for i, control in enumerate(controls):
         control_name = control.get("name", "Unknown")
         cum_km = control.get("cum_km", 0)
         
-        # Create label with format: "(km) name"
+        # Create visible label with format: "(km) Name"
         if cum_km and cum_km > 0:
             map_label = f"({int(cum_km)}) {control_name}"
         else:
             map_label = control_name
         
         style_id = f"control-style-{i}"
+        lng = control["lng"]
+        lat = control["lat"]
+        description = control.get("description", "")
         
         kml += f'''    <Placemark>
       <name>{escape_xml(map_label)}</name>
-      <description><![CDATA[{control.get("description", "")}]]></description>
+      <description><![CDATA[{description}]]></description>
       <styleUrl>#{style_id}</styleUrl>
       <Point>
-        <coordinates>{control["lng"]},{control["lat"]},0</coordinates>
+        <coordinates>{lng},{lat},0</coordinates>
       </Point>
     </Placemark>
 '''
