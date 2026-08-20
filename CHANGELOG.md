@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.6.0](https://github.com/slowtarget/domestique/compare/domestique-v0.5.0...domestique-v0.6.0) (2026-08-20)
+
+
+### Features
+
+* add RWGPS resources and one-shot prep CLIs ([4270068](https://github.com/slowtarget/domestique/commit/427006895cc02f8b58ff979059ab740fb15131c9))
+* **kml:** add control waypoint KML generator ([235799f](https://github.com/slowtarget/domestique/commit/235799f3fdbadac25928b20faae35b8e683d9055))
+* **kml:** add km distance labels to controls ([df9398c](https://github.com/slowtarget/domestique/commit/df9398c9535780b66d4b7d04181e6908ef79ae76))
+* **kml:** add per-ride service KML generator ([1cd1fb0](https://github.com/slowtarget/domestique/commit/1cd1fb00216e576b1c26920f3e5e346bec375763))
+* **kml:** add script to generate amenity KML files for Google Maps ([cd4bd91](https://github.com/slowtarget/domestique/commit/cd4bd919821094affd0acc5e36f3c0b3bad06436))
+* **kml:** enhanced controls with gradient coloring and improved labeling ([33ecd7c](https://github.com/slowtarget/domestique/commit/33ecd7cea4f68aff0f0374fab8e00cc91d459f7c))
+* **kml:** improve controls visualization with distinct colors and icon variety ([c5cf82c](https://github.com/slowtarget/domestique/commit/c5cf82c56996b0a0e7f80fcb8743bca33f0b2bec))
+* **kml:** use Type2-based icons instead of gradient coloring ([b4615ce](https://github.com/slowtarget/domestique/commit/b4615cebb0b22d18e6e90e6e925d911207ca0494))
+* **services:** populate rides with local OSM amenities ([4a94782](https://github.com/slowtarget/domestique/commit/4a947828b799895e319b10080d9065018d2ab6e7))
+
 ## [0.5.0](https://github.com/slowtarget/domestique/compare/domestique-v0.4.0...domestique-v0.5.0) (2026-06-04)
 
 
