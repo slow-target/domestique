@@ -49,6 +49,7 @@
     "@aws-sdk/client-dynamodb": "^3.1058.0",
     "@aws-sdk/lib-dynamodb": "^3.1058.0",
     "fast-xml-parser": "^5.6.0",
+    "ky": "^2.0.2",
     "openai": "^6.39.0",
     "tslib": "^2.8.1",
     "yaml": "^2.8.1",

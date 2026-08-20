@@ -6,6 +6,7 @@ import { ingestRwgps, parseRwgpsUrl } from '../src/prep/ingest-rwgps.js';
 import { simplifyRoute } from '../src/prep/simplify-route.js';
 import { calcSchedule } from '../src/prep/calc-schedule.js';
 import { buildContext } from '../src/prep/build-context.js';
+import { fetchServices } from '../src/prep/fetch-services.js';
 
 const { values } = parseArgs({
   options: {
@@ -58,13 +59,13 @@ async function main() {
     process.exit(1);
   }
 
-  const paceKmh = parseFloat(values.pace);
-  if (isNaN(paceKmh) || paceKmh <= 0) {
+  const paceKmh = Number.parseFloat(values.pace);
+  if (Number.isNaN(paceKmh) || paceKmh <= 0) {
     console.error('Error: --pace must be a positive number');
     process.exit(1);
   }
 
-  const tolerance = values.tolerance ? parseFloat(values.tolerance) : 0.02;
+  const tolerance = values.tolerance ? Number.parseFloat(values.tolerance) : 0.02;
 
   // 1. Ingest route
   console.log('Ingesting route...');
@@ -99,16 +100,21 @@ async function main() {
   );
   console.log(`  Finish: ${schedule.finish_time}`);
 
-  // 4. Bundle context
+  // 4. Fetch services along the route
+  console.log('Fetching services from OSM...');
+  const services = await fetchServices(route);
+
+  // 5. Bundle context
   const context = buildContext({
     name: values.name,
     rwgpsUrl: values.rwgps,
     gpxFile: values.gpx,
     route,
     schedule,
+    services,
   });
 
-  // 5. Write output
+  // 6. Write output
   const outDir = resolve('rides', values.name);
   mkdirSync(outDir, { recursive: true });
   const outPath = resolve(outDir, 'context.json');
@@ -116,7 +122,7 @@ async function main() {
   console.log(`\nContext written to ${outPath}`);
 }
 
-main().catch((err: unknown) => {
+await main().catch((err: unknown) => {
   console.error('Fatal error:', err instanceof Error ? err.message : err);
   process.exit(1);
 });

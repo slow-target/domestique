@@ -9,3 +9,7 @@ rides/*/schedule.json
 .DS_Store
 .idea/
 rides/vor200/
+# Large OSM data files (regenerate locally)
+data/great-britain-latest.osm.pbf
+data/osm-amenities/
+rides/overpass/

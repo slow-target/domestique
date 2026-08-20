@@ -1,6 +1,6 @@
 import type { RoutePoint } from '../spatial/types.js';
 import type { ScheduleResult, Control } from './calc-schedule.js';
-import type { RideContext } from './types.js';
+import type { RideContext, ServicePoint } from './types.js';
 
 export interface BuildContextOptions {
   name: string;
@@ -9,12 +9,17 @@ export interface BuildContextOptions {
   route: RoutePoint[];
   schedule: ScheduleResult;
   controls?: Control[];
+  services?: {
+    food: ServicePoint[];
+    bike_shops: ServicePoint[];
+    stations: ServicePoint[];
+    water: ServicePoint[];
+    toilets: ServicePoint[];
+  };
 }
 
 /**
  * Bundle route, schedule, and services into a single RideContext.
- *
- * Services are empty at this stage (populated by Stage 3 / OSM fetch).
  */
 export function buildContext(opts: BuildContextOptions): RideContext {
   const totalElevation = computeTotalAscent(opts.route);
@@ -37,7 +42,7 @@ export function buildContext(opts: BuildContextOptions): RideContext {
     schedule: opts.schedule.entries,
     controls: opts.controls ?? [],
     control_validations: opts.schedule.control_validations,
-    services: {
+    services: opts.services ?? {
       food: [],
       bike_shops: [],
       stations: [],
