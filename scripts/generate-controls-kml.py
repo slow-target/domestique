@@ -8,33 +8,50 @@ from pathlib import Path
 from datetime import datetime, timedelta
 import openpyxl
 
-# Define styling for different control types
+def get_color_gradient(index, total):
+    """Generate color gradient from green (start) to red (finish)."""
+    if total <= 1:
+        return "ff00ff00"  # Green for single control
+    
+    # Gradient: Green (0) → Yellow (0.5) → Red (1)
+    ratio = index / (total - 1)
+    
+    if ratio < 0.5:
+        # Green to Yellow
+        t = ratio * 2  # 0 to 1 for this segment
+        r = int(255 * t)
+        g = 255
+        b = 0
+    else:
+        # Yellow to Red
+        t = (ratio - 0.5) * 2  # 0 to 1 for this segment
+        r = 255
+        g = int(255 * (1 - t))
+        b = 0
+    
+    # KML format: aabbggrr (alpha, blue, green, red)
+    return f"ff{b:02x}{g:02x}{r:02x}"
+
+def get_marker_icon(control_type, control_index, total_controls):
+    """Get appropriate marker icon based on control type."""
+    icons = {
+        "start": ("http://maps.google.com/mapfiles/kml/paddle/grn-circle.png", "A"),
+        "finish": ("http://maps.google.com/mapfiles/kml/paddle/red-square.png", "B"),
+        "short": ("http://maps.google.com/mapfiles/kml/paddle/ylw-circle.png", "C"),
+        "medium": ("http://maps.google.com/mapfiles/kml/paddle/blu-circle.png", "D"),
+        "long": ("http://maps.google.com/mapfiles/kml/paddle/red-circle.png", "E"),
+    }
+    
+    icon_url, icon_type = icons.get(control_type, icons["medium"])
+    return icon_url
+
+# Define base styling (colors will be determined by gradient)
 STYLES = {
-    "start": {
-        "icon": "http://maps.google.com/mapfiles/kml/paddle/grn-circle.png",
-        "color": "ff00ff00",  # Green
-        "name": "Start/Finish"
-    },
-    "short": {
-        "icon": "http://maps.google.com/mapfiles/kml/paddle/ylw-circle.png",
-        "color": "ff00ffff",  # Yellow
-        "name": "Short Control"
-    },
-    "medium": {
-        "icon": "http://maps.google.com/mapfiles/kml/paddle/blu-circle.png",
-        "color": "ffff0000",  # Blue
-        "name": "Medium Control"
-    },
-    "long": {
-        "icon": "http://maps.google.com/mapfiles/kml/paddle/red-circle.png",
-        "color": "ff0000ff",  # Red
-        "name": "Long Control"
-    },
-    "finish": {
-        "icon": "http://maps.google.com/mapfiles/kml/paddle/grn-square.png",
-        "color": "ff00ff00",  # Green square
-        "name": "Finish"
-    },
+    "start": {"name": "Start"},
+    "short": {"name": "Short Control"},
+    "medium": {"name": "Medium Control"},
+    "long": {"name": "Long Control"},
+    "finish": {"name": "Finish"},
 }
 
 
@@ -148,26 +165,33 @@ def build_description(control_name, cum_km, control_info=None, poi_type="control
     return html
 
 
-def create_kml(controls, style_info, ride_name):
-    """Create KML document with controls."""
+def create_kml(controls, ride_name):
+    """Create KML document with controls and color gradient."""
     kml = '<?xml version="1.0" encoding="UTF-8"?>\n'
     kml += '<kml xmlns="http://www.opengis.net/kml/2.2">\n'
     kml += '  <Document>\n'
     kml += f'    <name>{escape_xml(ride_name)} - Controls</name>\n'
-    kml += '    <description>Route controls with closing times and cumulative distance labels</description>\n'
+    kml += '    <description>Route controls with gradient coloring (green→yellow→red) showing control sequence</description>\n'
     
-    # Add styles with label styles for distance display
-    for control_type, style in style_info.items():
-        kml += f'''    <Style id="control-style-{control_type}">
+    # Create unique styles for each control with gradient colors
+    total = len(controls)
+    for i, control in enumerate(controls):
+        control_type = control.get("style_type", "medium")
+        color = get_color_gradient(i, total)
+        icon_url = get_marker_icon(control_type, i, total)
+        
+        style_id = f"control-style-{i}"
+        kml += f'''    <Style id="{style_id}">
       <IconStyle>
-        <scale>1.2</scale>
+        <color>{color}</color>
+        <scale>1.3</scale>
         <Icon>
-          <href>{style["icon"]}</href>
+          <href>{icon_url}</href>
         </Icon>
       </IconStyle>
       <LabelStyle>
-        <color>{style["color"]}</color>
-        <scale>1.1</scale>
+        <color>{color}</color>
+        <scale>1.2</scale>
       </LabelStyle>
       <BalloonStyle>
         <text>$[description]</text>
@@ -175,24 +199,23 @@ def create_kml(controls, style_info, ride_name):
     </Style>
 '''
     
-    # Add placemarks with km in the name for map display
-    for control in controls:
-        style_type = control.get("style_type", "medium")
-        name = control.get("name", "Unknown")
+    # Add placemarks with km and name in label
+    for i, control in enumerate(controls):
+        control_name = control.get("name", "Unknown")
         cum_km = control.get("cum_km", 0)
         
-        # Create name with km value for map display
+        # Create label with format: "(km) name"
         if cum_km and cum_km > 0:
-            map_label = f"{int(cum_km)}km"
+            map_label = f"({int(cum_km)}) {control_name}"
         else:
-            map_label = name.split()[0] if name else "C"
+            map_label = control_name
         
-        description = escape_xml(control.get("description", ""))
+        style_id = f"control-style-{i}"
         
         kml += f'''    <Placemark>
-      <name>{map_label}</name>
+      <name>{escape_xml(map_label)}</name>
       <description><![CDATA[{control.get("description", "")}]]></description>
-      <styleUrl>#control-style-{style_type}</styleUrl>
+      <styleUrl>#{style_id}</styleUrl>
       <Point>
         <coordinates>{control["lng"]},{control["lat"]},0</coordinates>
       </Point>
@@ -234,41 +257,64 @@ def generate_controls_kml(ride_name, rwgps_path=None, xlsx_path=None):
                 "poi_type_name": poi.get("poi_type_name", "control")
             }
     
-    # Get closing times from Excel
+    # Get all controls from Excel (source of truth for order and metadata)
     controls_times = get_closing_times_from_excel(xlsx_path)
     excel_names = list(controls_times.keys())
     
-    # Merge data
+    # Build controls list from Excel (maintains order by km)
     controls = []
-    for name, gps_data in sorted(controls_gps.items()):
-        # Try to find matching Excel control for metadata
-        matched_excel_name = fuzzy_match_control(name, excel_names)
-        time_info = controls_times.get(matched_excel_name, {}) if matched_excel_name else {}
-        control_type = time_info.get("type", "medium")
-        cum_km = time_info.get("cum_km", 0)
+    
+    for excel_name in excel_names:
+        excel_info = controls_times[excel_name]
+        control_type = excel_info.get("type", "medium")
+        cum_km = excel_info.get("cum_km", 0)
+        
+        # Find matching GPS data
+        matched_gps_name = fuzzy_match_control(excel_name, list(controls_gps.keys()))
+        
+        if matched_gps_name:
+            # Use RWGPS GPS data if available
+            gps_data = controls_gps[matched_gps_name]
+            lat = gps_data["lat"]
+            lng = gps_data["lng"]
+            poi_type = gps_data["poi_type_name"]
+        elif control_type == "start":
+            # For start control not in RWGPS POIs, use route start coordinates
+            lat = rwgps_data.get("first_lat")
+            lng = rwgps_data.get("first_lng")
+            poi_type = "start"
+            if not (lat and lng):
+                print(f"⚠️  Skipping {excel_name} - no GPS coordinates available", file=sys.stderr)
+                continue
+        else:
+            # If not in RWGPS and not start, skip
+            print(f"⚠️  Warning: {excel_name} not found in RWGPS POIs", file=sys.stderr)
+            continue
         
         # Determine style type
-        if gps_data["poi_type_name"] == "start":
+        if control_type == "start":
             style_type = "start"
-        elif gps_data["poi_type_name"] == "finish":
+        elif poi_type == "finish" or control_type == "finish":
             style_type = "finish"
         else:
             style_type = control_type
         
         # Build control object
         control = {
-            "name": name,
-            "lat": gps_data["lat"],
-            "lng": gps_data["lng"],
-            "poi_type_name": gps_data["poi_type_name"],
+            "name": excel_name,
+            "lat": lat,
+            "lng": lng,
             "cum_km": cum_km,
             "style_type": style_type,
-            "description": build_description(name, cum_km, time_info, gps_data["poi_type_name"])
+            "description": build_description(excel_name, cum_km, excel_info, poi_type)
         }
         controls.append(control)
     
+    # Sort by cumulative km to get proper order
+    controls.sort(key=lambda x: x.get("cum_km", 0))
+    
     # Create KML
-    kml = create_kml(controls, STYLES, ride_name)
+    kml = create_kml(controls, ride_name)
     
     # Create output directory
     output_dir = Path("rides") / ride_name / "kml"
@@ -285,8 +331,9 @@ def generate_controls_kml(ride_name, rwgps_path=None, xlsx_path=None):
     print(f"   Output: rides/{ride_name}/kml/")
     print()
     print(f"  ✅ controls: {len(controls)} waypoints ({file_size_kb:.1f} KB)")
+    print(f"     Color gradient: 🟢 Start → Yellow → 🔴 Finish")
     print()
-    print(f"✅ Generated {len(controls)} control placemarks!")
+    print(f"✅ Generated {len(controls)} control placemarks with sequence gradient!")
     print()
     print(f"📍 Load in Google My Maps:")
     print(f"   1. Go to https://mymaps.google.com/")
