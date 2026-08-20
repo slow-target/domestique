@@ -154,29 +154,43 @@ def create_kml(controls, style_info, ride_name):
     kml += '<kml xmlns="http://www.opengis.net/kml/2.2">\n'
     kml += '  <Document>\n'
     kml += f'    <name>{escape_xml(ride_name)} - Controls</name>\n'
-    kml += '    <description>Route controls with closing times</description>\n'
+    kml += '    <description>Route controls with closing times and cumulative distance labels</description>\n'
     
-    # Add styles
+    # Add styles with label styles for distance display
     for control_type, style in style_info.items():
         kml += f'''    <Style id="control-style-{control_type}">
       <IconStyle>
+        <scale>1.2</scale>
         <Icon>
           <href>{style["icon"]}</href>
         </Icon>
       </IconStyle>
+      <LabelStyle>
+        <color>{style["color"]}</color>
+        <scale>1.1</scale>
+      </LabelStyle>
       <BalloonStyle>
         <text>$[description]</text>
       </BalloonStyle>
     </Style>
 '''
     
-    # Add placemarks
+    # Add placemarks with km in the name for map display
     for control in controls:
         style_type = control.get("style_type", "medium")
-        name = escape_xml(control.get("name", "Unknown"))
+        name = control.get("name", "Unknown")
+        cum_km = control.get("cum_km", 0)
+        
+        # Create name with km value for map display
+        if cum_km and cum_km > 0:
+            map_label = f"{int(cum_km)}km"
+        else:
+            map_label = name.split()[0] if name else "C"
+        
+        description = escape_xml(control.get("description", ""))
         
         kml += f'''    <Placemark>
-      <name>{name}</name>
+      <name>{map_label}</name>
       <description><![CDATA[{control.get("description", "")}]]></description>
       <styleUrl>#control-style-{style_type}</styleUrl>
       <Point>
