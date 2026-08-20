@@ -10,6 +10,11 @@ rides/*/schedule.json
 .idea/
 rides/vor200/
 # Large OSM data files (regenerate locally)
+*.osm.pbf
+*.osm
+*.json~
 data/great-britain-latest.osm.pbf
 data/osm-amenities/
+data/kml/
 rides/overpass/
+rides/*/tiles.kml
